@@ -69,7 +69,7 @@
             <svg viewBox="0 0 10 10" class="size-2.5" aria-hidden="true">
                 <path
                     d="M2 2 L8 8 M8 2 L2 8"
-                    stroke="#d9434f"
+                    class="stroke-danger"
                     stroke-width="2"
                     stroke-linecap="round"
                 />
@@ -112,7 +112,7 @@
                     {#if job.status === "failed"}
                         <path
                             d="M {center(index) - 4} {baseline - 12} L {center(index) + 4} {baseline - 4} M {center(index) + 4} {baseline - 12} L {center(index) - 4} {baseline - 4}"
-                            stroke="#d9434f"
+                            class="stroke-danger"
                             stroke-width="2"
                             stroke-linecap="round"
                         />
@@ -159,7 +159,7 @@
 
         {#if active}
             <div
-                class="pointer-events-none absolute top-0 z-10 w-48 rounded-md border border-background-200 bg-background-100 px-3 py-2 text-xs shadow-lg shadow-black/40"
+                class="pointer-events-none absolute top-0 z-10 w-48 rounded-md border border-background-200 bg-background-100 px-3 py-2 text-xs shadow-popover"
                 style:left="{tooltipLeft}px"
             >
                 <p class="font-medium">{jobLabel(active)}</p>

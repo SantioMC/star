@@ -16,7 +16,7 @@
 <div class="grid gap-2">
     <Label for="{uid}-username" class="gap-0.5 select-none">
         Username
-        <span class="text-danger-accent" aria-hidden="true">*</span>
+        <span class="text-danger" aria-hidden="true">*</span>
     </Label>
     <Input
         bind:value

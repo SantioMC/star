@@ -8,6 +8,9 @@
   import NavItem from "./nav-item.svelte";
   import Category from "./category.svelte";
   import { hasPermission, user } from "@/index";
+  import Segmented from "@/components/segmented.svelte";
+  import type { SelectOption } from "@/components/select.svelte";
+  import { theme, type Theme } from "@/theme";
 
   let props: {
     children?: Snippet;
@@ -18,6 +21,12 @@
   let isAdmin = $derived(
     $user?.permissions?.some((u) => u.startsWith("admin:")),
   );
+
+  const themeOptions: SelectOption<Theme>[] = [
+    { value: "system", label: "System", icon: "device-desktop" },
+    { value: "light", label: "Light", icon: "sun" },
+    { value: "dark", label: "Dark", icon: "moon" },
+  ];
 
   let mobileOpen = $state(false);
 
@@ -52,7 +61,7 @@
     <button
       type="button"
       aria-label="Close navigation"
-      class="md:hidden fixed inset-0 z-40 bg-overlay/60 animate-in fade-in-0"
+      class="md:hidden fixed inset-0 z-40 bg-backdrop animate-in fade-in-0"
       onclick={() => (mobileOpen = false)}
     ></button>
   {/if}
@@ -188,8 +197,16 @@
         </div>
       </div>
 
-      <div class="mt-auto px-3 py-2">
-        <NavItem href="/logout" class="rounded-xl p-3 hover:bg-danger-accent/5">
+      <div class="mt-auto flex flex-col gap-2 px-3 py-2">
+        <Segmented
+          bind:value={$theme}
+          label="Theme"
+          iconOnly
+          class="w-full"
+          options={themeOptions}
+        />
+
+        <NavItem href="/logout" class="rounded-xl p-3 hover:bg-danger/5">
           <Icon icon="logout" class="text-base" />
           Sign out
         </NavItem>

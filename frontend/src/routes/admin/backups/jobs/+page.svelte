@@ -314,7 +314,7 @@
 
             {#if selected.error_message}
                 <pre
-                    class="overflow-x-auto whitespace-pre-wrap rounded-md border border-red-400/30 bg-red-400/5 p-3 font-mono text-xs text-red-200">{selected.error_message}</pre>
+                    class="overflow-x-auto whitespace-pre-wrap rounded-md border border-danger/30 bg-danger/5 p-3 font-mono text-xs text-danger-strong">{selected.error_message}</pre>
             {/if}
 
             <dl class="grid grid-cols-2 gap-4 text-sm">

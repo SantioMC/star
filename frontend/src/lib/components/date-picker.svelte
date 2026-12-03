@@ -110,7 +110,7 @@
         align="end"
         alignOffset={-4}
         sideOffset={8}
-        class="z-50 rounded-lg border border-background-200 bg-background-100 p-3 text-sm text-foreground shadow-xl shadow-overlay/40"
+        class="z-50 rounded-lg border border-background-200 bg-background-100 p-3 text-sm text-foreground shadow-popover"
     >
         <DatePicker.Calendar class="w-72">
             {#snippet children({ months: grids, weekdays })}

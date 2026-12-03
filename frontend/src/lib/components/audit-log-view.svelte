@@ -45,8 +45,8 @@
 
     const severityIcons: Record<star.AuditSeverity, string> = {
         info: "bg-background-200 text-foreground/80",
-        notice: "bg-warning-accent/10 text-warning",
-        critical: "bg-danger-accent/10 text-danger",
+        notice: "bg-warning/10 text-warning",
+        critical: "bg-danger/10 text-danger",
     };
 
     const ranges: SelectOption[] = [

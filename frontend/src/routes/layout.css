@@ -7,44 +7,43 @@
     from var(--color-primary) clamp(0.18, (0.65 - l) * 999, 1) 0 0
   );
   --color-primary-text: light-dark(
-    oklch(from var(--color-primary) min(l, 0.43) c h), var(--color-primary)
+    oklch(from var(--color-primary) min(l, 0.5) c h),
+    var(--color-primary)
   );
 }
 
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme]), :root:not([data-theme]) *) {
+      @slot;
+    }
+  }
+}
+
 @theme static {
-  --color-background: #ffffff;
-  --color-background-100: #f5f2f0;
-  --color-background-200: #e6dfdb;
-  --color-hover: #f7f3f0;
+  --color-background: light-dark(#f7f5f2, #0c0a09);
+  --color-background-100: light-dark(#ffffff, #141110);
+  --color-background-200: light-dark(#e5ded7, #2a2421);
+  --color-hover: light-dark(#f2ede8, #1a1614);
   --color-primary: #e0a458;
-  --color-muted: #6d625a;
-  --color-foreground: #0c0a09;
-  --color-success: #087c55;
-  --color-success-accent: #059669;
-  --color-warning: #946000;
-  --color-warning-accent: #c28a00;
-  --color-warning-strong: #794d00;
-  --color-danger: #c0262e;
-  --color-danger-accent: #dc2626;
-  --color-danger-strong: #a51d27;
-  --color-info: #0369a1;
-  --color-info-accent: #0284c7;
-  --color-info-strong: #075985;
-  --color-caution: #a34a08;
-  --color-primary-status: #005c38;
-  --color-verification: #946000;
-  --color-link: #1e40af;
-  --color-banner-border: #2563eb;
-  --color-banner-background: #2563eb;
-  --color-banner-text: #1e40af;
-  --color-email-preview: #f5f2f0;
-  --color-toast-success: #087c55;
-  --color-toast-info: #0369a1;
-  --color-toast-warning: #946000;
-  --color-toast-danger: #c0262e;
-  --color-overlay: #000;
-  --color-on-danger: #fff;
-  --color-qr-background: #fff;
+  --color-muted: light-dark(#6b6058, #7a6e65);
+  --color-foreground: light-dark(#1c1917, #ede7e1);
+  --color-success: light-dark(#047857, #5ee9b5);
+  --color-warning: light-dark(#a14a08, #ffd230);
+  --color-warning-strong: light-dark(#7c3a06, #fee685);
+  --color-danger: light-dark(#b91c1c, #ffa2a2);
+  --color-danger-strong: light-dark(#991b1b, #ffc9c9);
+  --color-info: light-dark(#0369a1, #74d4ff);
+  --color-info-strong: light-dark(#075985, #b8e6fe);
+  --color-backdrop: light-dark(rgb(28 25 23 / 0.4), rgb(0 0 0 / 0.7));
+
+  --shadow-popover:
+    0 20px 25px -5px light-dark(rgb(28 25 23 / 0.1), rgb(0 0 0 / 0.4)),
+    0 8px 10px -6px light-dark(rgb(28 25 23 / 0.06), rgb(0 0 0 / 0.4));
 
   --font-sans: "Instrument Sans", sans-serif;
   --font-serif: "Exo", sans-serif;
@@ -54,49 +53,6 @@
   --filter-grain: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
 }
 
-@theme static {
-  --color-email-unverified: #946000;
-  --color-email-primary: #1d4ed8;
-  --color-email-verified: #087c55;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-background: #0c0a09;
-    --color-background-100: #141110;
-    --color-background-200: #2a2421;
-    --color-hover: #1a1614;
-    --color-foreground: #ede7e1;
-    --color-muted: #7a6e65;
-    --color-success: #5ee9b5;
-    --color-success-accent: #00d492;
-    --color-warning: #ffd230;
-    --color-warning-accent: #ffb900;
-    --color-warning-strong: #fee685;
-    --color-danger: #ffa2a2;
-    --color-danger-accent: #ff6467;
-    --color-danger-strong: #ffc9c9;
-    --color-info: #74d4ff;
-    --color-info-accent: #00bcff;
-    --color-info-strong: #b8e6fe;
-    --color-caution: #ffb86a;
-    --color-primary-status: #7bf1a8;
-    --color-verification: #ffdf20;
-    --color-link: #51a2ff;
-    --color-banner-border: #51a2ff;
-    --color-banner-background: #2b7fff;
-    --color-banner-text: #bedbff;
-    --color-email-preview: #1a1a1a;
-    --color-email-unverified: #bb9955;
-    --color-email-primary: #99aadd;
-    --color-email-verified: #99dd99;
-    --color-toast-success: #59f3a6;
-    --color-toast-info: #5896f3;
-    --color-toast-warning: #f3cf58;
-    --color-toast-danger: #ff9ea1;
-  }
-}
-
 .input-clean {
   @apply [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none;
 }
@@ -104,6 +60,14 @@
 html {
   color-scheme: light dark;
   @apply bg-background;
+}
+
+html[data-theme="light"] {
+  color-scheme: light;
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
 }
 
 body {

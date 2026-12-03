@@ -118,7 +118,7 @@
         {#if error}
             <div
                 role="alert"
-                class="mb-6 flex items-start gap-2 rounded-lg border border-danger-accent/30 bg-danger-accent/5 px-3 py-2 text-sm text-danger"
+                class="mb-6 flex items-start gap-2 rounded-lg border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger"
             >
                 <Icon icon="alert-triangle" class="mt-0.5 shrink-0" />
                 <span>{error}</span>

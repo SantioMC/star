@@ -1,17 +1,17 @@
 <script lang="ts" module>
     const tones = {
         warning: {
-            container: "border-warning-accent/30 bg-warning-accent/5",
+            container: "border-warning/30 bg-warning/5",
             icon: "text-warning",
             title: "text-warning-strong",
         },
         info: {
-            container: "border-info-accent/30 bg-info-accent/5",
+            container: "border-info/30 bg-info/5",
             icon: "text-info",
             title: "text-info-strong",
         },
         danger: {
-            container: "border-danger-accent/30 bg-danger-accent/5",
+            container: "border-danger/30 bg-danger/5",
             icon: "text-danger",
             title: "text-danger-strong",
         },

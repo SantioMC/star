@@ -2,10 +2,10 @@
     const tones = {
         neutral: "border-background-200 text-foreground/80",
         primary: "border-primary/40 text-primary-text",
-        success: "border-success-accent/30 text-success",
-        warning: "border-warning-accent/30 text-warning",
-        danger: "border-danger-accent/30 text-danger",
-        info: "border-info-accent/30 text-info",
+        success: "border-success/30 text-success",
+        warning: "border-warning/30 text-warning",
+        danger: "border-danger/30 text-danger",
+        info: "border-info/30 text-info",
     } as const;
 
     export type BadgeTone = keyof typeof tones;

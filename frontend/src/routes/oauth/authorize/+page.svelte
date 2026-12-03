@@ -184,7 +184,7 @@
                 </p>
             </div>
             <p
-                class="my-6 rounded-lg border border-danger-accent/30 bg-danger-accent/5 px-3 py-2 text-sm text-danger break-words"
+                class="my-6 rounded-lg border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger break-words"
             >
                 {error}
             </p>

@@ -35,8 +35,8 @@
         class={cn(
             base,
             "group transition-colors outline-none",
-            "not-disabled:hover:border-danger-accent/60 not-disabled:hover:text-danger-strong",
-            "focus-visible:border-danger-accent/60 focus-visible:text-danger-strong",
+            "not-disabled:hover:border-danger/60 not-disabled:hover:text-danger-strong",
+            "focus-visible:border-danger/60 focus-visible:text-danger-strong",
             pending && "opacity-50",
         )}
     >
