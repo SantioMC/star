@@ -34,6 +34,8 @@ func userRouter(router fiber.Router) {
 
 	router.Post("/", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersWrite), middleware.RequirePermission(permission.PermissionAdminWriteUsers), createUser)
 
+	router.Post("/import", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersWrite), middleware.RequirePermission(permission.PermissionAdminImportUsers), importUsers)
+
 	router.Get("/register", getRegisterRequirements)
 	router.Post("/register", middleware.RequireCaptcha, registerUser)
 

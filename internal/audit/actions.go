@@ -66,6 +66,7 @@ const (
 	UserUnsuspend    Action = "user.unsuspend"
 
 	UserCreate     Action = "user.create"
+	UserImport     Action = "user.import"
 	UserTypeChange Action = "user.type_change"
 
 	UserInvite           Action = "user.invite"
@@ -170,6 +171,7 @@ var Definitions = []Definition{
 	{UserSuspend, "User suspended", "Users", SeverityCritical},
 	{UserUnsuspend, "User unsuspended", "Users", SeverityCritical},
 	{UserCreate, "User created", "Users", SeverityNotice},
+	{UserImport, "Users imported", "Users", SeverityCritical},
 	{UserTypeChange, "User type changed", "Users", SeverityCritical},
 	{UserInvite, "User invited", "Users", SeverityNotice},
 	{UserInviteRegenerate, "User invite link regenerated", "Users", SeverityNotice},

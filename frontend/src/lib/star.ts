@@ -38,6 +38,7 @@ export type StarPermission =
   | "admin:user:write"
   | "admin:user:delete"
   | "admin:user:export"
+  | "admin:user:import"
   | "admin:user:impersonate"
   | "admin:password:require"
   | "admin:role:read"
@@ -795,6 +796,13 @@ export const createInvite = async (data: CreateInviteRequest) => {
 
 export const createUser = async (data: CreateUserRequest) => {
   return api.post(`api/user`, { json: data }).json<AdminUser>().catch(orError);
+};
+
+export const importUsers = async (users: unknown[]) => {
+  return api
+    .post(`api/user/import`, { json: { users }, timeout: 120_000 })
+    .json<ImportResult>()
+    .catch(orError);
 };
 
 export const regenerateInvite = async (user: string, expiresIn: number) => {
@@ -1860,6 +1868,17 @@ export interface CreateInviteRequest extends UserProfileRequest {
 export interface CreateRegularUserRequest extends UserProfileRequest {
   password: string;
   require_password_change: boolean;
+}
+
+export interface ImportFailure {
+  index: number;
+  id: string;
+  reason: string;
+}
+
+export interface ImportResult {
+  imported: number;
+  failed: ImportFailure[];
 }
 
 export interface InviteLink {

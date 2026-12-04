@@ -17,13 +17,16 @@
   import { simpleDate, titleCase } from "@/utils";
   import { onMount } from "svelte";
   import CreateUserModal from "./components/create-user-modal.svelte";
+  import ImportModal from "./components/import-modal.svelte";
   import InviteModal from "./components/invite-modal.svelte";
 
   const canCreate = hasPermission("admin:user:write");
   const canInvite = hasPermission("admin:user:invite");
+  const canImport = hasPermission("admin:user:import");
 
   let createModal = $state<CreateUserModal>();
   let inviteModal = $state<InviteModal>();
+  let importModal = $state<ImportModal>();
   let linkModal = $state<InviteLinkModal>();
 
   let users = $state<star.AdminUser[]>([]);
@@ -85,6 +88,12 @@
   description="View and manage every user registered with {$branding.name}"
 >
   {#snippet actions()}
+    {#if canImport}
+      <Button variant="secondary" onclick={() => importModal?.open()}>
+        <Icon icon="file-import" />
+        Import
+      </Button>
+    {/if}
     {#if canCreate}
       <Button
         variant={canInvite ? "secondary" : undefined}
@@ -241,3 +250,5 @@
 />
 
 <InviteLinkModal bind:this={linkModal} />
+
+<ImportModal bind:this={importModal} onfinished={load} />

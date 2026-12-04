@@ -30,6 +30,11 @@ var PermissionAdminInviteUsers = PermissionDefinition{
 	Description: "Allows inviting new users and managing their pending invites",
 }
 
+var PermissionAdminImportUsers = PermissionDefinition{
+	Name:        "admin:user:import",
+	Description: "Allows importing users with their original IDs, password hashes and verified emails",
+}
+
 var PermissionAdminImpersonateUsers = PermissionDefinition{
 	Name:        "admin:user:impersonate",
 	Description: "Allows signing in to applications as a user with an equal or lower role",
