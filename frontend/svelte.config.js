@@ -16,6 +16,9 @@ const config = {
     alias: {
       "@/*": "./src/lib",
     },
+    version: {
+      pollInterval: 600000,
+    },
   },
 };
 

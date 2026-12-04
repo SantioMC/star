@@ -15,7 +15,6 @@ import (
 	"github.com/gofiber/fiber/v3/middleware/compress"
 	"github.com/gofiber/fiber/v3/middleware/cors"
 	"github.com/gofiber/fiber/v3/middleware/recover"
-	"github.com/gofiber/fiber/v3/middleware/static"
 	"github.com/tubblelive/star/frontend"
 	"github.com/tubblelive/star/internal/server/common"
 	"github.com/tubblelive/star/internal/server/middleware"
@@ -214,14 +213,26 @@ func CreateServer(star *state.StarServer) (*fiber.App, error) {
 		return nil, fmt.Errorf("failed to get build directory: %w", err)
 	}
 
-	app.Use(static.New("/_app/*", static.Config{
-		FS:            build,
-		CacheDuration: time.Hour * 24 * 7,
-	}))
+	immutable, err := fs.Sub(build, "_app/immutable")
+	if err != nil {
+		return nil, fmt.Errorf("failed to get immutable assets directory: %w", err)
+	}
 
-	app.Get("/*", func(ctx fiber.Ctx) error {
-		return request.ShowFrontend(ctx)
-	})
+	version, err := request.ServeFile(build, "_app/version.json")
+	if err != nil {
+		return nil, err
+	}
+
+	robots, err := request.ServeFile(build, "robots.txt")
+	if err != nil {
+		return nil, err
+	}
+
+	app.Get("/_app/version.json", version)
+	app.Get("/robots.txt", robots)
+	app.Use("/_app/immutable", request.ServeImmutableAssets(immutable))
+	app.Use("/_app", request.AssetNotFound)
+	app.Get("/*", request.ShowFrontend)
 
 	return app, nil
 }

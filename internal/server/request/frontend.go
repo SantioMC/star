@@ -3,9 +3,12 @@ package request
 import (
 	"fmt"
 	"io"
+	"io/fs"
+	"path"
 	"strings"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/static"
 	"github.com/tubblelive/star/frontend"
 	"github.com/tubblelive/star/internal/cryptography"
 )
@@ -56,6 +59,39 @@ func ShowFrontend(ctx fiber.Ctx) error {
 	ctx.Set(fiber.HeaderReferrerPolicy, "strict-origin-when-cross-origin")
 	ctx.Set(fiber.HeaderPermissionsPolicy, "geolocation=(), camera=(), microphone=()")
 	ctx.Set(fiber.HeaderContentType, fiber.MIMETextHTML)
+	ctx.Set(fiber.HeaderCacheControl, "no-store")
 
 	return ctx.SendString(rendered)
+}
+
+func AssetNotFound(ctx fiber.Ctx) error {
+	ctx.Set(fiber.HeaderCacheControl, "no-store")
+	return ctx.SendStatus(fiber.StatusNotFound)
+}
+
+func ServeImmutableAssets(assets fs.FS) fiber.Handler {
+	return static.New("", static.Config{
+		FS:              assets,
+		NotFoundHandler: AssetNotFound,
+		ModifyResponse: func(ctx fiber.Ctx) error {
+			ctx.Set(fiber.HeaderCacheControl, "public, max-age=31536000, immutable")
+			ctx.Response().Header.Del(fiber.HeaderLastModified)
+			return nil
+		},
+	})
+}
+
+func ServeFile(build fs.FS, name string) (fiber.Handler, error) {
+	data, err := fs.ReadFile(build, name)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read %s: %w", name, err)
+	}
+
+	extension := path.Ext(name)
+
+	return func(ctx fiber.Ctx) error {
+		ctx.Set(fiber.HeaderCacheControl, "no-cache")
+		ctx.Type(extension)
+		return ctx.Send(data)
+	}, nil
 }

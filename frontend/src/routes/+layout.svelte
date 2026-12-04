@@ -1,5 +1,6 @@
 <script lang="ts">
-    import { page } from "$app/state";
+    import { beforeNavigate } from "$app/navigation";
+    import { page, updated } from "$app/state";
     import favicon from "$lib/assets/favicon.svg";
     import { branding, loadBranding } from "@/branding";
     import { Toaster } from "@/components/ui/sonner";
@@ -21,6 +22,12 @@
     ];
 
     let ready = $state(false);
+
+    beforeNavigate(({ willUnload, to }) => {
+        if (updated.current && !willUnload && to?.url) {
+            location.href = to.url.href;
+        }
+    });
 
     onMount(async () => {
         await Promise.all([restoreSession(), loadBranding()]);
