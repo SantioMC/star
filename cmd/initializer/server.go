@@ -16,6 +16,7 @@ import (
 	"github.com/tubblelive/star/internal/config"
 	"github.com/tubblelive/star/internal/database"
 	"github.com/tubblelive/star/internal/database/seed"
+	"github.com/tubblelive/star/internal/importer"
 	"github.com/tubblelive/star/internal/passkey"
 	"github.com/tubblelive/star/internal/revocation"
 	"github.com/tubblelive/star/internal/state"
@@ -80,6 +81,7 @@ func PrepareServer() *state.StarServer {
 	cache.StartTicker(&star)
 	cleanup.StartTicker(&star)
 	backup.StartScheduler(&star)
+	importer.StartWorker(&star)
 
 	if star.DefaultApp.Load() == nil {
 		slog.Error("failed to load the built-in star application")

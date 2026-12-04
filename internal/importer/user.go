@@ -1,7 +1,6 @@
 package importer
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -38,15 +37,10 @@ type Email struct {
 	Primary  bool   `json:"primary"`
 }
 
-type Failure struct {
-	Index  int    `json:"index"`
-	ID     string `json:"id"`
-	Reason string `json:"reason"`
-}
-
-type Result struct {
-	Imported int       `json:"imported"`
-	Failed   []Failure `json:"failed"`
+type batch struct {
+	failures   []database.ImportFailure
+	identities []database.ImportedIdentity
+	lines      map[string]int64
 }
 
 var validID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:|@+-]*$`)
@@ -68,58 +62,60 @@ func newValidator() *validator.Validate {
 	return instance
 }
 
-func Users(ctx context.Context, db *database.Database, settings *database.Settings, rows []json.RawMessage) (*Result, error) {
-	result := &Result{Failed: []Failure{}}
+func prepare(settings *database.Settings, rows []json.RawMessage, lines []int64) *batch {
+	prepared := &batch{lines: map[string]int64{}}
 	claimed := newClaims()
-	indexes := map[string]int{}
-	identities := []database.ImportedIdentity{}
 
 	for idx, raw := range rows {
+		line := lines[idx]
+
 		var row User
 		if err := json.Unmarshal(raw, &row); err != nil {
-			result.fail(idx, row.ID, strings.TrimPrefix(err.Error(), "json: "))
+			prepared.fail(line, row.ID, strings.TrimPrefix(err.Error(), "json: "))
 			continue
 		}
 
 		identity, err := build(settings, &row)
 		if err != nil {
-			result.fail(idx, row.ID, err.Error())
+			prepared.fail(line, row.ID, err.Error())
 			continue
 		}
 
 		if err := claimed.claim(identity); err != nil {
-			result.fail(idx, row.ID, err.Error())
+			prepared.fail(line, row.ID, err.Error())
 			continue
 		}
 
-		indexes[row.ID] = idx
-		identities = append(identities, identity)
+		prepared.lines[row.ID] = line
+		prepared.identities = append(prepared.identities, identity)
 	}
 
-	conflicts, err := db.ImportIdentities(ctx, identities)
-	if err != nil {
-		return nil, err
-	}
-
-	for _, identity := range identities {
-		conflict, conflicted := conflicts[identity.User.ID]
-		if !conflicted {
-			result.Imported++
-			continue
-		}
-
-		result.fail(indexes[identity.User.ID], identity.User.ID, conflictReasons[conflict])
-	}
-
-	slices.SortFunc(result.Failed, func(a, b Failure) int {
-		return a.Index - b.Index
-	})
-
-	return result, nil
+	return prepared
 }
 
-func (r *Result) fail(index int, id string, reason string) {
-	r.Failed = append(r.Failed, Failure{Index: index, ID: id, Reason: reason})
+func (b *batch) fail(line int64, id string, reason string) {
+	b.failures = append(b.failures, database.ImportFailure{Line: line, UserID: id, Reason: reason})
+}
+
+func (b *batch) resolve(conflicts map[string]database.ImportConflict) (int64, []database.ImportFailure) {
+	imported := int64(0)
+	failures := slices.Clone(b.failures)
+
+	for _, identity := range b.identities {
+		conflict, conflicted := conflicts[identity.User.ID]
+		if !conflicted {
+			imported++
+			continue
+		}
+
+		failures = append(failures, database.ImportFailure{
+			Line:   b.lines[identity.User.ID],
+			UserID: identity.User.ID,
+			Reason: conflictReasons[conflict],
+		})
+	}
+
+	return imported, failures
 }
 
 func build(settings *database.Settings, row *User) (database.ImportedIdentity, error) {

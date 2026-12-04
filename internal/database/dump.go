@@ -19,7 +19,7 @@ import (
 	"github.com/tubblelive/star/migrations"
 )
 
-var preservedTables = []string{"backup_settings", "backup_jobs"}
+var preservedTables = []string{"backup_settings", "backup_jobs", "import_jobs", "import_failures"}
 
 var errOutsideTransaction = errors.New("it has to run outside of a transaction, which restoring a backup can't do")
 

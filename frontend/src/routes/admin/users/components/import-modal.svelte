@@ -1,5 +1,6 @@
 <script lang="ts">
     import { formatBytes } from "@/backups";
+    import Badge from "@/components/badge.svelte";
     import Button from "@/components/button.svelte";
     import Icon from "@/components/icon.svelte";
     import Modal from "@/components/modal.svelte";
@@ -7,12 +8,13 @@
     import * as star from "@/star";
     import {
         IMPORT_EXAMPLE,
-        problemsFile,
-        readImportBatches,
-        type ImportBatch,
-        type ImportProblem,
+        IMPORT_STATUS_LABELS,
+        IMPORT_STATUS_TONES,
+        importProgress,
+        isImportActive,
+        readUploadChunks,
     } from "@/user-import";
-    import { downloadFile } from "@/utils";
+    import { downloadFile, formatTime } from "@/utils";
 
     const {
         onfinished,
@@ -20,36 +22,61 @@
         onfinished: () => void;
     } = $props();
 
-    let modal = $state<Modal>();
-    let input = $state<HTMLInputElement>();
-    let file = $state<File | null>(null);
-    let stage = $state<"select" | "running" | "stopped" | "finished">("select");
-    let bytesRead = $state(0);
-    let imported = $state(0);
-    let failed = $state(0);
-    let problems = $state.raw<ImportProblem[]>([]);
-    let nextLine = $state(1);
-    let error = $state<string | null>(null);
-    let stopRequested = $state(false);
-
-    const progress = $derived(
-        file && file.size > 0 ? Math.min(100, (bytesRead / file.size) * 100) : 0,
-    );
-
-    export const open = () => {
-        file = null;
-        stage = "select";
-        reset();
-        modal?.open();
+    const titles: Record<star.ImportStatus, string> = {
+        uploading: "Upload incomplete",
+        queued: "Import queued",
+        running: "Importing users",
+        succeeded: "Import finished",
+        failed: "Import failed",
+        cancelled: "Import cancelled",
     };
 
-    const reset = () => {
-        bytesRead = 0;
-        imported = 0;
-        failed = 0;
-        problems = [];
-        nextLine = 1;
+    let modal = $state<Modal>();
+    let input = $state<HTMLInputElement>();
+    let view = $state<"select" | "upload" | "job">("select");
+    let file = $state<File | null>(null);
+    let jobs = $state<star.ImportJob[]>([]);
+    let job = $state<star.ImportJobDetail | null>(null);
+    let sourceRead = $state(0);
+    let uploaded = $state(0);
+    let stopUpload = $state(false);
+    let error = $state<string | null>(null);
+    let busy = $state(false);
+
+    const uploadProgress = $derived(
+        file && file.size > 0 ? Math.min(100, (sourceRead / file.size) * 100) : 0,
+    );
+
+    const loadJobs = async () => {
+        const result = await star.getImportJobs();
+        jobs = "error" in result ? [] : result;
+    };
+
+    const show = async (id: string) => {
+        const result = await star.getImportJob(id);
+        if ("error" in result) {
+            error = result.message;
+            return;
+        }
+
+        const wasActive = job?.id === id && isImportActive(job);
+        job = result;
+        view = "job";
+
+        if (wasActive && result.status === "succeeded") onfinished();
+    };
+
+    export const open = async () => {
+        file = null;
+        job = null;
         error = null;
+        view = "select";
+        modal?.open();
+
+        await loadJobs();
+
+        const active = jobs.find((candidate) => candidate.status === "queued" || candidate.status === "running");
+        if (active) await show(active.id);
     };
 
     const pick = (event: Event) => {
@@ -63,89 +90,108 @@
         file = event.dataTransfer?.files[0] ?? file;
     };
 
-    const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+    const upload = async (id: string, source: File) => {
+        const counter = { read: 0 };
+        let offset = 0;
 
-    const upload = async (batch: ImportBatch) => {
-        for (let attempt = 1; ; attempt++) {
-            const result = await star.importUsers(batch.rows);
-            const retryable =
-                "error" in result &&
-                (result.status === 0 || result.status === 429 || result.status >= 500);
+        for await (const chunk of readUploadChunks(source, 4 * 1024 * 1024, counter)) {
+            if (stopUpload) return "cancelled";
 
-            if (!retryable || attempt >= 4) return result;
+            const result = await star.uploadImportChunk(id, offset, chunk);
+            if ("error" in result) return result.message;
 
-            await wait(attempt * 2000);
+            offset += chunk.byteLength;
+            uploaded = offset;
+            sourceRead = counter.read;
         }
+
+        return null;
     };
 
-    const record = (batch: ImportBatch, result: star.ImportResult) => {
-        const rejected = result.failed.map((failure) => ({
-            line: batch.lines[failure.index],
-            id: failure.id,
-            reason: failure.reason,
-        }));
-
-        const merged = [...batch.invalid, ...rejected].sort((a, b) => a.line - b.line);
-
-        imported += result.imported;
-        failed += merged.length;
-        problems = problems.concat(merged);
-        bytesRead = batch.bytesRead;
-        nextLine = batch.lastLine + 1;
-    };
-
-    const run = async () => {
+    const start = async (event: Event) => {
+        event.preventDefault();
         if (!file) return;
 
-        stage = "running";
-        error = null;
-        stopRequested = false;
-
-        try {
-            for await (const batch of readImportBatches(file, 1000, nextLine)) {
-                if (batch.rows.length === 0) {
-                    record(batch, { imported: 0, failed: [] });
-                    continue;
-                }
-
-                const result = await upload(batch);
-                if ("error" in result) {
-                    error = result.message;
-                    stage = "stopped";
-                    return;
-                }
-
-                record(batch, result);
-
-                if (stopRequested) {
-                    stage = "stopped";
-                    return;
-                }
-            }
-        } catch (cause) {
-            error = `The file could not be read: ${String(cause)}`;
-            stage = "stopped";
+        const created = await star.createImportJob(file.name);
+        if ("error" in created) {
+            error = created.message;
             return;
         }
 
-        bytesRead = file.size;
-        stage = "finished";
-        onfinished();
+        view = "upload";
+        error = null;
+        sourceRead = 0;
+        uploaded = 0;
+        stopUpload = false;
+
+        const failure = await upload(created.id, file).catch((cause) => `The file could not be read: ${String(cause)}`);
+        if (failure) {
+            await star.cancelImportJob(created.id);
+            error = failure === "cancelled" ? null : failure;
+            view = "select";
+            await loadJobs();
+            return;
+        }
+
+        const started = await star.startImportJob(created.id);
+        if ("error" in started) {
+            error = started.message;
+            view = "select";
+            return;
+        }
+
+        await show(created.id);
     };
 
-    const start = (event: Event) => {
-        event.preventDefault();
-        reset();
-        run();
+    const cancel = async () => {
+        if (!job) return;
+
+        busy = true;
+        const result = await star.cancelImportJob(job.id);
+        busy = false;
+
+        if ("error" in result) {
+            error = result.message;
+            return;
+        }
+
+        await show(job.id);
     };
 
-    const downloadProblems = () => {
-        const name = file?.name.replace(/\.(jsonl|ndjson|json)(\.gz)?$/i, "") ?? "users";
-        downloadFile(problemsFile(problems), `${name}-failures.jsonl`);
+    const downloadFailures = async () => {
+        if (!job) return;
+
+        busy = true;
+        const result = await star.downloadImportFailures(job.id);
+        busy = false;
+
+        if ("error" in result) {
+            error = result.message;
+            return;
+        }
+
+        downloadFile(result, `${job.file_name.replace(/\.(jsonl|ndjson|json)(\.gz)?$/i, "")}-failures.jsonl`);
+    };
+
+    const back = async () => {
+        job = null;
+        file = null;
+        error = null;
+        view = "select";
+        await loadJobs();
     };
 
     $effect(() => {
-        if (stage !== "running") return;
+        if (view !== "job" || !job || !isImportActive(job)) return;
+
+        const id = job.id;
+        const timer = setInterval(() => show(id), 2000);
+
+        return () => clearInterval(timer);
+    });
+
+    $effect(() => {
+        if (view !== "upload") return;
 
         const warn = (event: BeforeUnloadEvent) => event.preventDefault();
         window.addEventListener("beforeunload", warn);
@@ -154,67 +200,41 @@
     });
 </script>
 
-{#snippet summary()}
-    <div class="grid grid-cols-3 gap-px overflow-hidden rounded-lg border border-background-200 bg-background-200">
-        <div class="flex flex-col gap-0.5 bg-background-100 p-3">
-            <span class="text-xs text-muted select-none">Imported</span>
-            <span class="font-mono text-lg">{imported.toLocaleString()}</span>
-        </div>
-        <div class="flex flex-col gap-0.5 bg-background-100 p-3">
-            <span class="text-xs text-muted select-none">Failed</span>
-            <span class="font-mono text-lg" class:text-danger={failed > 0}>
-                {failed.toLocaleString()}
-            </span>
-        </div>
-        <div class="flex flex-col gap-0.5 bg-background-100 p-3">
-            <span class="text-xs text-muted select-none">Lines read</span>
-            <span class="font-mono text-lg">{(nextLine - 1).toLocaleString()}</span>
-        </div>
+{#snippet progressBar(value: number)}
+    <div
+        class="h-2 overflow-hidden rounded-full bg-background-200"
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.floor(value)}
+    >
+        <div class="h-full bg-primary transition-[width]" style:width="{value}%"></div>
     </div>
 {/snippet}
 
-{#snippet problemList()}
-    {#if problems.length > 0}
-        <div class="flex flex-col gap-2">
-            <div class="flex items-center justify-between gap-2">
-                <span class="text-sm font-medium select-none">Failed rows</span>
-                <Button variant="secondary" onclick={downloadProblems}>
-                    <Icon icon="download" />
-                    Download all
-                </Button>
-            </div>
-            <ul class="max-h-48 overflow-y-auto overscroll-contain rounded-lg border border-background-200 text-xs">
-                {#each problems.slice(0, 50) as problem (problem.line)}
-                    <li class="flex gap-3 border-b border-background-200 px-3 py-2 last:border-b-0">
-                        <span class="shrink-0 font-mono text-muted">L{problem.line}</span>
-                        <span class="min-w-0 flex-1">
-                            {#if problem.id}
-                                <span class="font-mono">{problem.id}</span>:
-                            {/if}
-                            {problem.reason}
-                        </span>
-                    </li>
-                {/each}
-            </ul>
-            {#if problems.length > 50}
-                <p class="text-xs text-muted select-none">
-                    Showing the first 50 of {problems.length.toLocaleString()}, download the list for every failure.
-                </p>
-            {/if}
-        </div>
-    {/if}
+{#snippet stat(label: string, value: number, danger = false)}
+    <div class="flex flex-col gap-0.5 bg-background-100 p-3">
+        <span class="text-xs text-muted select-none">{label}</span>
+        <span class="font-mono text-lg" class:text-danger={danger && value > 0}>{value.toLocaleString()}</span>
+    </div>
 {/snippet}
 
-<Modal bind:this={modal} button={stage !== "running"} closable={stage !== "running"}>
-    {#if stage === "select"}
+<Modal bind:this={modal} button={view !== "upload"} closable={view !== "upload"}>
+    {#if view === "select"}
         <form class="flex flex-col gap-6" onsubmit={start}>
             <div class="flex flex-col gap-1 pr-8">
                 <h1 class="text-xl font-semibold">Import users</h1>
                 <h2 class="text-sm text-muted">
-                    Upload a JSON Lines file with one user per line, gzip
-                    compressed files are supported
+                    Upload a JSON Lines file with one user per line, it is
+                    imported in the background
                 </h2>
             </div>
+
+            {#if error}
+                <Notice tone="danger" icon="circle-x" title="The import could not start.">
+                    {error}
+                </Notice>
+            {/if}
 
             <button
                 type="button"
@@ -253,9 +273,37 @@
 
             <Notice tone="info" icon="info-circle" title="Existing users are never changed.">
                 Rows whose id, username or verified email already exist are
-                skipped and listed as failures, so an interrupted import can be
-                run again safely.
+                skipped and listed as failures, so a file can be imported again
+                safely.
             </Notice>
+
+            {#if jobs.length > 0}
+                <div class="flex flex-col gap-2">
+                    <span class="text-sm select-none">Recent imports</span>
+                    <ul class="max-h-56 overflow-y-auto overscroll-contain rounded-lg border border-background-200 text-sm">
+                        {#each jobs as recent (recent.id)}
+                            <li class="border-b border-background-200 last:border-b-0">
+                                <button
+                                    type="button"
+                                    class="flex w-full items-center gap-3 px-3 py-2 text-left transition-colors hover:bg-hover"
+                                    onclick={() => show(recent.id)}
+                                >
+                                    <span class="min-w-0 flex-1">
+                                        <span class="block truncate font-mono">{recent.file_name}</span>
+                                        <span class="block text-xs text-muted">
+                                            {formatTime(new Date(recent.created_at))} &middot;
+                                            {recent.imported.toLocaleString()} imported, {recent.failed.toLocaleString()} failed
+                                        </span>
+                                    </span>
+                                    <Badge tone={IMPORT_STATUS_TONES[recent.status]}>
+                                        {IMPORT_STATUS_LABELS[recent.status]}
+                                    </Badge>
+                                </button>
+                            </li>
+                        {/each}
+                    </ul>
+                </div>
+            {/if}
 
             <div class="flex items-center justify-end gap-2">
                 <Button type="button" variant="secondary" onclick={() => modal?.close()}>
@@ -263,64 +311,106 @@
                 </Button>
                 <Button type="submit" disabled={!file}>
                     <Icon icon="upload" />
-                    Start import
+                    Upload and import
                 </Button>
             </div>
         </form>
-    {:else}
+    {:else if view === "upload"}
         <div class="flex flex-col gap-6">
             <div class="flex flex-col gap-1 pr-8">
-                <h1 class="text-xl font-semibold">
-                    {#if stage === "running"}
-                        Importing users
-                    {:else if stage === "stopped"}
-                        Import paused
-                    {:else}
-                        Import finished
-                    {/if}
-                </h1>
+                <h1 class="text-xl font-semibold">Uploading</h1>
                 <h2 class="truncate text-sm text-muted">
-                    <span class="font-mono">{file?.name}</span>
-                    {#if stage === "running"}
-                        &middot; keep this tab open until it finishes
-                    {/if}
+                    <span class="font-mono">{file?.name}</span> &middot; keep
+                    this tab open until the upload finishes
                 </h2>
             </div>
 
-            <div
-                class="h-2 overflow-hidden rounded-full bg-background-200"
-                role="progressbar"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={Math.floor(progress)}
-            >
-                <div class="h-full bg-primary transition-[width]" style:width="{progress}%"></div>
+            {@render progressBar(uploadProgress)}
+
+            <p class="text-sm text-muted">
+                {formatBytes(sourceRead)} of {formatBytes(file?.size ?? 0)} read,
+                {formatBytes(uploaded)} sent after compression. The import
+                continues on the server once the upload finishes, even if you
+                close this window.
+            </p>
+
+            <div class="flex items-center justify-end gap-2">
+                <Button variant="secondary" loading={stopUpload} onclick={() => (stopUpload = true)}>
+                    Cancel upload
+                </Button>
+            </div>
+        </div>
+    {:else if job}
+        <div class="flex flex-col gap-6">
+            <div class="flex flex-col gap-1 pr-8">
+                <h1 class="text-xl font-semibold">{titles[job.status]}</h1>
+                <h2 class="truncate text-sm text-muted">
+                    <span class="font-mono">{job.file_name}</span> &middot;
+                    {formatTime(new Date(job.created_at))}
+                </h2>
             </div>
 
-            {@render summary()}
+            {@render progressBar(importProgress(job))}
 
-            {#if error}
-                <Notice tone="danger" icon="circle-x" title="The import stopped.">
-                    {error}. Resuming continues from line {nextLine.toLocaleString()}.
+            <div class="grid grid-cols-3 gap-px overflow-hidden rounded-lg border border-background-200 bg-background-200">
+                {@render stat("Imported", job.imported)}
+                {@render stat("Failed", job.failed, true)}
+                {@render stat("Lines read", Math.max(0, job.next_line - 1))}
+            </div>
+
+            {#if job.status === "queued" || job.status === "running"}
+                <p class="text-sm text-muted">
+                    The import runs on the server, you can close this window
+                    and check back here later.
+                </p>
+            {/if}
+
+            {#if job.error_message || error}
+                <Notice tone="danger" icon="circle-x" title="Something went wrong.">
+                    {job.error_message ?? error}
                 </Notice>
             {/if}
 
-            {@render problemList()}
+            {#if job.failures.length > 0}
+                <div class="flex flex-col gap-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-sm font-medium select-none">Failed rows</span>
+                        <Button variant="secondary" loading={busy} onclick={downloadFailures}>
+                            <Icon icon="download" />
+                            Download all
+                        </Button>
+                    </div>
+                    <ul class="max-h-48 overflow-y-auto overscroll-contain rounded-lg border border-background-200 text-xs">
+                        {#each job.failures as failure (failure.line)}
+                            <li class="flex gap-3 border-b border-background-200 px-3 py-2 last:border-b-0">
+                                <span class="shrink-0 font-mono text-muted">L{failure.line}</span>
+                                <span class="min-w-0 flex-1">
+                                    {#if failure.id}
+                                        <span class="font-mono">{failure.id}</span>:
+                                    {/if}
+                                    {failure.reason}
+                                </span>
+                            </li>
+                        {/each}
+                    </ul>
+                    {#if job.failed > job.failures.length}
+                        <p class="text-xs text-muted select-none">
+                            Showing the first {job.failures.length} of
+                            {job.failed.toLocaleString()}, download the list for
+                            every failure.
+                        </p>
+                    {/if}
+                </div>
+            {/if}
 
             <div class="flex items-center justify-end gap-2">
-                {#if stage === "running"}
-                    <Button variant="secondary" loading={stopRequested} onclick={() => (stopRequested = true)}>
-                        Pause
+                {#if isImportActive(job)}
+                    <Button variant="secondary" loading={busy} onclick={cancel}>
+                        Cancel import
                     </Button>
-                {:else if stage === "stopped"}
-                    <Button variant="secondary" onclick={() => modal?.close()}>Close</Button>
-                    <Button onclick={run}>
-                        <Icon icon="player-play" />
-                        Resume
-                    </Button>
-                {:else}
-                    <Button onclick={() => modal?.close()}>Done</Button>
                 {/if}
+                <Button variant="secondary" onclick={back}>New import</Button>
+                <Button onclick={() => modal?.close()}>Close</Button>
             </div>
         </div>
     {/if}

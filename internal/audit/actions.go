@@ -18,6 +18,7 @@ const (
 	TargetKey         TargetType = "key"
 	TargetAlert       TargetType = "alert"
 	TargetBackup      TargetType = "backup"
+	TargetImport      TargetType = "import"
 )
 
 const (
@@ -65,9 +66,11 @@ const (
 	UserSuspend      Action = "user.suspend"
 	UserUnsuspend    Action = "user.unsuspend"
 
-	UserCreate     Action = "user.create"
-	UserImport     Action = "user.import"
-	UserTypeChange Action = "user.type_change"
+	UserCreate       Action = "user.create"
+	UserImport       Action = "user.import"
+	UserImportCancel Action = "user.import_cancel"
+	UserImportFinish Action = "user.import_finish"
+	UserTypeChange   Action = "user.type_change"
 
 	UserInvite           Action = "user.invite"
 	UserInviteRegenerate Action = "user.invite_regenerate"
@@ -171,7 +174,9 @@ var Definitions = []Definition{
 	{UserSuspend, "User suspended", "Users", SeverityCritical},
 	{UserUnsuspend, "User unsuspended", "Users", SeverityCritical},
 	{UserCreate, "User created", "Users", SeverityNotice},
-	{UserImport, "Users imported", "Users", SeverityCritical},
+	{UserImport, "User import started", "Users", SeverityCritical},
+	{UserImportCancel, "User import cancelled", "Users", SeverityNotice},
+	{UserImportFinish, "User import finished", "Users", SeverityNotice},
 	{UserTypeChange, "User type changed", "Users", SeverityCritical},
 	{UserInvite, "User invited", "Users", SeverityNotice},
 	{UserInviteRegenerate, "User invite link regenerated", "Users", SeverityNotice},

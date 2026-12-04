@@ -24,18 +24,17 @@ type ImportedIdentity struct {
 	Account *Account
 }
 
+type ImportCheckpoint func(conflicts map[string]ImportConflict) (string, *ImportProgress)
+
 type existingUser struct {
 	ID   string `db:"id"`
 	Name string `db:"name"`
 }
 
-func (db *Database) ImportIdentities(ctx context.Context, identities []ImportedIdentity) (map[string]ImportConflict, error) {
+func (db *Database) ImportIdentities(ctx context.Context, identities []ImportedIdentity, checkpoint ImportCheckpoint) error {
 	conflicts := map[string]ImportConflict{}
-	if len(identities) == 0 {
-		return conflicts, nil
-	}
 
-	err := db.transaction(ctx, db.DB(), func(tx sqlx.ExtContext) error {
+	return db.transaction(ctx, db.DB(), func(tx sqlx.ExtContext) error {
 		if err := findImportConflicts(ctx, tx, identities, conflicts); err != nil {
 			return err
 		}
@@ -77,10 +76,13 @@ func (db *Database) ImportIdentities(ctx context.Context, identities []ImportedI
 			return err
 		}
 
-		return db.sealImported(ctx, tx, pending)
-	})
+		if err := db.sealImported(ctx, tx, pending); err != nil {
+			return err
+		}
 
-	return conflicts, err
+		id, progress := checkpoint(conflicts)
+		return recordImportProgress(ctx, tx, id, progress)
+	})
 }
 
 func findImportConflicts(ctx context.Context, tx sqlx.ExtContext, identities []ImportedIdentity, conflicts map[string]ImportConflict) error {

@@ -1,7 +1,6 @@
 package types
 
 import (
-	"encoding/json"
 	"time"
 
 	"github.com/tubblelive/star/internal/database"
@@ -65,10 +64,6 @@ type CreateRegularUserRequest struct {
 	UserProfileRequest
 	Password              string `json:"password" validate:"required"`
 	RequirePasswordChange bool   `json:"require_password_change"`
-}
-
-type ImportUsersRequest struct {
-	Users []json.RawMessage `json:"users" validate:"required,min=1,max=1000"`
 }
 
 type CreateUserRequest struct {

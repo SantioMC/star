@@ -1,16 +1,5 @@
-export type ImportProblem = {
-  line: number;
-  id: string;
-  reason: string;
-};
-
-export type ImportBatch = {
-  rows: unknown[];
-  lines: number[];
-  invalid: ImportProblem[];
-  bytesRead: number;
-  lastLine: number;
-};
+import type { BadgeTone } from "@/components/badge.svelte";
+import type { ImportJob, ImportStatus } from "@/star";
 
 export const IMPORT_EXAMPLE = JSON.stringify({
   id: "usr_1a2b3c",
@@ -24,94 +13,82 @@ export const IMPORT_EXAMPLE = JSON.stringify({
   created_at: "2021-03-14T15:09:26Z",
 });
 
+export const IMPORT_STATUS_LABELS: Record<ImportStatus, string> = {
+  uploading: "Uploading",
+  queued: "Queued",
+  running: "Importing",
+  succeeded: "Finished",
+  failed: "Failed",
+  cancelled: "Cancelled",
+};
+
+export const IMPORT_STATUS_TONES: Record<ImportStatus, BadgeTone> = {
+  uploading: "info",
+  queued: "info",
+  running: "info",
+  succeeded: "success",
+  failed: "danger",
+  cancelled: "warning",
+};
+
+export const isImportActive = (job: ImportJob) =>
+  job.status === "uploading" ||
+  job.status === "queued" ||
+  job.status === "running";
+
+export const importProgress = (job: ImportJob) => {
+  if (job.status === "succeeded") return 100;
+  if (job.uploaded_bytes === 0) return 0;
+
+  return Math.min(100, (job.bytes_read / job.uploaded_bytes) * 100);
+};
+
 const isGzip = (file: File) =>
   file.type === "application/gzip" || file.name.toLowerCase().endsWith(".gz");
 
 const countBytes = (counter: { read: number }) =>
-  new TransformStream<Uint8Array<ArrayBuffer>, BufferSource>({
+  new TransformStream<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>({
     transform(chunk, controller) {
       counter.read += chunk.byteLength;
       controller.enqueue(chunk);
     },
   });
 
-const openText = (file: File, counter: { read: number }) => {
+const compressed = (file: File, counter: { read: number }) => {
   const counted = file.stream().pipeThrough(countBytes(counter));
-  const decompressed: ReadableStream<BufferSource> = isGzip(file)
-    ? counted.pipeThrough(new DecompressionStream("gzip"))
-    : counted;
+  if (isGzip(file)) return counted;
 
-  return decompressed.pipeThrough(new TextDecoderStream());
+  return counted.pipeThrough(new CompressionStream("gzip"));
 };
 
-async function* readLines(stream: ReadableStream<string>) {
-  const reader = stream.getReader();
-  let buffer = "";
+export async function* readUploadChunks(
+  file: File,
+  size: number,
+  counter: { read: number },
+) {
+  const reader = compressed(file, counter).getReader();
+  let buffer = new Uint8Array(size);
+  let filled = 0;
 
   while (true) {
     const { value, done } = await reader.read();
     if (done) break;
 
-    buffer += value;
-    const lines = buffer.split("\n");
-    buffer = lines.pop() ?? "";
+    let offset = 0;
+    while (offset < value.byteLength) {
+      const taken = Math.min(size - filled, value.byteLength - offset);
+      buffer.set(value.subarray(offset, offset + taken), filled);
 
-    yield* lines;
-  }
+      filled += taken;
+      offset += taken;
 
-  if (buffer.length > 0) yield buffer;
-}
-
-const emptyBatch = (): ImportBatch => ({
-  rows: [],
-  lines: [],
-  invalid: [],
-  bytesRead: 0,
-  lastLine: 0,
-});
-
-export async function* readImportBatches(
-  file: File,
-  size: number,
-  startLine = 1,
-) {
-  const counter = { read: 0 };
-  const encoder = new TextEncoder();
-  const gzip = isGzip(file);
-  let consumed = 0;
-  let batch = emptyBatch();
-  let line = 0;
-
-  const position = () => (gzip ? counter.read : consumed);
-
-  for await (const text of readLines(openText(file, counter))) {
-    line++;
-    consumed += encoder.encode(text).byteLength + 1;
-
-    const trimmed = text.trim();
-    if (line < startLine || trimmed.length === 0) continue;
-
-    try {
-      batch.rows.push(JSON.parse(trimmed));
-      batch.lines.push(line);
-    } catch {
-      batch.invalid.push({ line, id: "", reason: "line is not valid JSON" });
-    }
-
-    if (batch.rows.length >= size) {
-      batch.bytesRead = position();
-      batch.lastLine = line;
-      yield batch;
-      batch = emptyBatch();
+      if (filled === size) {
+        yield buffer;
+        buffer = new Uint8Array(size);
+        filled = 0;
+      }
     }
   }
 
-  batch.bytesRead = position();
-  batch.lastLine = line;
-  if (batch.rows.length > 0 || batch.invalid.length > 0) yield batch;
+  if (filled > 0) yield buffer.slice(0, filled);
 }
-
-export const problemsFile = (problems: ImportProblem[]) => {
-  const lines = problems.map((problem) => JSON.stringify(problem));
-  return new Blob([lines.join("\n") + "\n"], { type: "application/x-ndjson" });
-};

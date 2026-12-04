@@ -798,10 +798,60 @@ export const createUser = async (data: CreateUserRequest) => {
   return api.post(`api/user`, { json: data }).json<AdminUser>().catch(orError);
 };
 
-export const importUsers = async (users: unknown[]) => {
+export const getImportJobs = async () => {
+  return api.get(`api/user/import/jobs`).json<ImportJob[]>().catch(orError);
+};
+
+export const getImportJob = async (id: string) => {
   return api
-    .post(`api/user/import`, { json: { users }, timeout: 120_000 })
-    .json<ImportResult>()
+    .get(`api/user/import/jobs/${encodeURIComponent(id)}`)
+    .json<ImportJobDetail>()
+    .catch(orError);
+};
+
+export const createImportJob = async (fileName: string) => {
+  return api
+    .post(`api/user/import/jobs`, { json: { file_name: fileName } })
+    .json<ImportJob>()
+    .catch(orError);
+};
+
+export const uploadImportChunk = async (
+  id: string,
+  offset: number,
+  chunk: Uint8Array<ArrayBuffer>,
+) => {
+  return api
+    .put(`api/user/import/jobs/${encodeURIComponent(id)}/upload`, {
+      searchParams: { offset },
+      body: chunk,
+      headers: { "Content-Type": "application/octet-stream" },
+      timeout: 60_000,
+    })
+    .json<ImportJob>()
+    .catch(orError);
+};
+
+export const startImportJob = async (id: string) => {
+  return api
+    .post(`api/user/import/jobs/${encodeURIComponent(id)}/start`)
+    .json<ImportJob>()
+    .catch(orError);
+};
+
+export const cancelImportJob = async (id: string) => {
+  return api
+    .post(`api/user/import/jobs/${encodeURIComponent(id)}/cancel`)
+    .json<ImportJob>()
+    .catch(orError);
+};
+
+export const downloadImportFailures = async (id: string) => {
+  return api
+    .get(`api/user/import/jobs/${encodeURIComponent(id)}/failures`, {
+      timeout: 120_000,
+    })
+    .blob()
     .catch(orError);
 };
 
@@ -1870,15 +1920,34 @@ export interface CreateRegularUserRequest extends UserProfileRequest {
   require_password_change: boolean;
 }
 
+export type ImportStatus =
+  "uploading" | "queued" | "running" | "succeeded" | "failed" | "cancelled";
+
+export interface ImportJob {
+  id: string;
+  status: ImportStatus;
+  file_name: string;
+  uploaded_bytes: number;
+  bytes_read: number;
+  next_line: number;
+  imported: number;
+  failed: number;
+  error_message: string | null;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+}
+
 export interface ImportFailure {
-  index: number;
+  line: number;
   id: string;
   reason: string;
 }
 
-export interface ImportResult {
-  imported: number;
-  failed: ImportFailure[];
+export interface ImportJobDetail extends ImportJob {
+  failures: ImportFailure[];
 }
 
 export interface InviteLink {
