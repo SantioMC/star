@@ -27,6 +27,21 @@ func TransformEmails(emails []database.UserEmail) []Email {
 	return transformed
 }
 
+func TransformAdminEmail(email *database.UserEmail) Email {
+	transformed := TransformEmail(email)
+	transformed.Verified = email.Trusted()
+	return transformed
+}
+
+func TransformAdminEmails(emails []database.UserEmail) []Email {
+	transformed := make([]Email, len(emails))
+	for idx := range emails {
+		transformed[idx] = TransformAdminEmail(&emails[idx])
+	}
+
+	return transformed
+}
+
 type Email struct {
 	ID        string    `json:"id"`
 	Email     string    `json:"email"`

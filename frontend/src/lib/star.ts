@@ -718,6 +718,54 @@ export const invalidateUserSession = async (
     .catch(orError);
 };
 
+export const getUserEmails = async (userId: string) => {
+  return api
+    .get(`api/user/${encodeURIComponent(userId)}/emails`)
+    .json<Email[]>()
+    .catch(orError);
+};
+
+export const adminAddEmail = async (userId: string, data: AdminAddEmail) => {
+  return api
+    .post(`api/user/${encodeURIComponent(userId)}/emails`, { json: data })
+    .json<Email>()
+    .catch(orError);
+};
+
+export const adminUpdateEmail = async (
+  userId: string,
+  emailId: string,
+  changes: AdminEmailChanges,
+) => {
+  const user = encodeURIComponent(userId);
+  const email = encodeURIComponent(emailId);
+
+  return api
+    .patch(`api/user/${user}/emails/${email}`, { json: changes })
+    .json<Email>()
+    .catch(orError);
+};
+
+export const adminSetPrimaryEmail = async (userId: string, emailId: string) => {
+  const user = encodeURIComponent(userId);
+  const email = encodeURIComponent(emailId);
+
+  return api
+    .post(`api/user/${user}/emails/${email}/primary`)
+    .json<{ success: boolean }>()
+    .catch(orError);
+};
+
+export const adminDeleteEmail = async (userId: string, emailId: string) => {
+  const user = encodeURIComponent(userId);
+  const email = encodeURIComponent(emailId);
+
+  return api
+    .delete(`api/user/${user}/emails/${email}`)
+    .json<{ success: boolean }>()
+    .catch(orError);
+};
+
 export const invalidateUserSessions = async (userId: string) => {
   return api
     .delete(`api/user/${encodeURIComponent(userId)}/sessions`)
@@ -2035,6 +2083,16 @@ export interface Email {
   verified: boolean;
   primary: boolean;
   created_at: string;
+}
+
+export interface AdminAddEmail {
+  email: string;
+  verified: boolean;
+}
+
+export interface AdminEmailChanges {
+  email?: string;
+  verified?: boolean;
 }
 
 export type ApplicationConsent = "default" | "explicit" | "implicit";

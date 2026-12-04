@@ -130,6 +130,37 @@ func (db *Database) insertEmail(ctx context.Context, execer sqlx.ExtContext, ema
 	return db.deletePendingEmails(ctx, execer, email.ID, email.Email)
 }
 
+func (db *Database) UpdateEmail(ctx context.Context, id string, address string, verified bool, code string) (bool, error) {
+	var updated int64
+
+	err := db.transaction(ctx, db.DB(), func(tx sqlx.ExtContext) error {
+		var err error
+		updated, err = sealedUpdate[UserEmail](
+			ctx,
+			db,
+			tx,
+			[]string{id},
+			`
+			UPDATE user_emails
+			SET email = $1, verified = $2, self_asserted = FALSE, code = $3, code_expires_at = $4, code_attempts = 0
+			WHERE id = ANY($5)
+			`,
+			address,
+			verified,
+			db.config.Keys.Hash(code),
+			time.Now().Add(time.Minute*15),
+		)
+
+		if err != nil || updated == 0 || !verified {
+			return err
+		}
+
+		return db.deletePendingEmails(ctx, tx, id, address)
+	})
+
+	return updated > 0, duplicate(err)
+}
+
 func (db *Database) deletePendingEmails(ctx context.Context, execer sqlx.ExtContext, verifiedID string, email string) error {
 	_, err := execer.ExecContext(
 		ctx,

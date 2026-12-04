@@ -62,6 +62,9 @@
         if (!user) return [];
 
         const overview = resolve("/admin/users/[user]", { user: user.id });
+        const emails = resolve("/admin/users/[user]/emails", {
+            user: user.id,
+        });
         const sessions = resolve("/admin/users/[user]/sessions", {
             user: user.id,
         });
@@ -72,6 +75,7 @@
 
         const items = [
             { label: "Overview", href: overview, icon: "user" },
+            { label: "Emails", href: emails, icon: "mail" },
             { label: "Sessions", href: sessions, icon: "device-desktop" },
             { label: "Suspensions", href: suspensions, icon: "user-off" },
         ];

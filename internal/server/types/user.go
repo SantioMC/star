@@ -165,6 +165,16 @@ type AddUserEmailRequest struct {
 	Email string `json:"email" validate:"required,email"`
 }
 
+type AdminAddEmailRequest struct {
+	Email    string `json:"email" validate:"required,email,max=255"`
+	Verified bool   `json:"verified"`
+}
+
+type AdminUpdateEmailRequest struct {
+	Email    *string `json:"email" validate:"omitnil,email,max=255"`
+	Verified *bool   `json:"verified"`
+}
+
 type VerifyEmailRequest struct {
 	Email string `json:"email" validate:"required,email"`
 	Code  string `json:"code" validate:"required,min=1,max=64"`

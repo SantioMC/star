@@ -42,6 +42,7 @@ const (
 	EmailRemove  Action = "email.remove"
 	EmailPrimary Action = "email.primary"
 	EmailVerify  Action = "email.verify"
+	EmailUpdate  Action = "email.update"
 
 	MFATotpEnroll   Action = "mfa.totp_enroll"
 	MFATotpRemove   Action = "mfa.totp_remove"
@@ -151,6 +152,7 @@ var Definitions = []Definition{
 	{EmailRemove, "Email removed", "Emails", SeverityNotice},
 	{EmailPrimary, "Primary email changed", "Emails", SeverityNotice},
 	{EmailVerify, "Email verified", "Emails", SeverityInfo},
+	{EmailUpdate, "Email changed by admin", "Emails", SeverityCritical},
 
 	{MFATotpEnroll, "Authenticator app enrolled", "Multi-factor", SeverityInfo},
 	{MFATotpRemove, "Authenticator app removed", "Multi-factor", SeverityNotice},
