@@ -131,7 +131,7 @@ func build(settings *database.Settings, row *User) (database.ImportedIdentity, e
 		return identity, errors.New("id is reserved")
 	}
 
-	name, err := username.ValidateUsername(row.Username, &username.DefaultSettings)
+	name, err := username.ValidateUsername(row.Username, settings.GetUsernameSettings())
 	if err != nil {
 		return identity, err
 	}

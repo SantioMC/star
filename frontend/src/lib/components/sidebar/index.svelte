@@ -184,6 +184,7 @@
                   { href: "/admin/settings/access", label: "Access" },
                   { href: "/admin/settings/email", label: "Email" },
                   { href: "/admin/settings/passwords", label: "Passwords" },
+                  { href: "/admin/settings/usernames", label: "Usernames" },
                   { href: "/admin/settings/branding", label: "Branding" },
                   {
                     href: "/admin/settings/audit",

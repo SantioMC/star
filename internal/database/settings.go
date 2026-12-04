@@ -16,6 +16,7 @@ import (
 	"github.com/tubblelive/star/internal/email"
 	"github.com/tubblelive/star/internal/password"
 	"github.com/tubblelive/star/internal/tampering"
+	"github.com/tubblelive/star/internal/username"
 )
 
 type Settings struct {
@@ -33,6 +34,7 @@ type Settings struct {
 	AuditRetentionDays     *int                      `json:"audit_retention_days" db:"audit_retention_days"`
 	AuditAnonymize         bool                      `json:"audit_anonymize" db:"audit_anonymize"`
 	PasswordSettings       string                    `json:"password_settings" db:"password_settings"`
+	UsernameSettings       string                    `json:"username_settings" db:"username_settings"`
 	EmailProvider          email.Provider            `json:"email_provider" db:"email_provider"`
 	EmailSender            string                    `json:"email_sender" db:"email_sender"`
 	SMTPHost               string                    `json:"smtp_host" db:"smtp_host"`
@@ -51,6 +53,7 @@ type Settings struct {
 
 func LockedDownSettings() *Settings {
 	passwordSettings, _ := json.Marshal(password.DefaultSettings)
+	usernameSettings, _ := json.Marshal(username.DefaultSettings)
 
 	return &Settings{
 		ID:                     1,
@@ -60,6 +63,7 @@ func LockedDownSettings() *Settings {
 		EmailDomainMode:        email.DomainModeDisabled,
 		BlockDisposableEmails:  true,
 		PasswordSettings:       string(passwordSettings),
+		UsernameSettings:       string(usernameSettings),
 		EmailProvider:          email.ProviderDisabled,
 		SMTPPort:               587,
 		CaptchaProvider:        captcha.ProviderDisabled,
@@ -157,6 +161,17 @@ func (s *Settings) GetPasswordSettings() *password.PasswordSetttings {
 	return &settings
 }
 
+func (s *Settings) GetUsernameSettings() *username.Settings {
+	settings := username.DefaultSettings
+
+	if err := json.Unmarshal([]byte(s.UsernameSettings), &settings); err != nil {
+		slog.Error("failed to unmarshal username settings", "err", err)
+		return &username.DefaultSettings
+	}
+
+	return &settings
+}
+
 func (s *Settings) GetPasswordHasher() cryptography.PasswordHasher {
 	return cryptography.NewPasswordHasher(s.GetPasswordSettings().Algorithm)
 }
@@ -204,8 +219,8 @@ func (db *Database) UpdateSettings(ctx context.Context, settings *Settings) erro
 			smtp_port = $16, smtp_username = $17, smtp_password = $18, resend_api_key = $19,
 			captcha_provider = $20, turnstile_site_key = $21, turnstile_secret_key = $22,
 			lockout_threshold = $23, lockout_window_minutes = $24, lockout_duration_minutes = $25,
-			require_admin_mfa = $26
-		WHERE id::text = ANY($27)
+			require_admin_mfa = $26, username_settings = $27
+		WHERE id::text = ANY($28)
 		`,
 		encrypted.AllowRegistration,
 		encrypted.AllowLogins,
@@ -233,6 +248,7 @@ func (db *Database) UpdateSettings(ctx context.Context, settings *Settings) erro
 		encrypted.LockoutWindowMinutes,
 		encrypted.LockoutDurationMinutes,
 		encrypted.RequireAdminMFA,
+		encrypted.UsernameSettings,
 	)
 
 	if err != nil || updated > 0 {

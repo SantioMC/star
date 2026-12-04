@@ -3,8 +3,8 @@ package federation
 import (
 	"context"
 	"errors"
+	"fmt"
 	"math/rand/v2"
-	"strconv"
 	"strings"
 	"time"
 
@@ -193,20 +193,19 @@ func availableUsername(ctx context.Context, star *state.StarServer, identity *Id
 
 	candidates = append(candidates, "user")
 
-	for _, candidate := range candidates {
-		base, err := username.ValidateUsername(candidate, &username.DefaultSettings)
-		if err != nil {
-			continue
-		}
+	settings := star.Settings.Load().GetUsernameSettings()
 
+	for _, candidate := range candidates {
+		base := strings.TrimSpace(candidate)
 		attempt := base
+
 		for range 5 {
-			valid, err := username.ValidateUsername(attempt, &username.DefaultSettings)
+			valid, err := username.ValidateUsername(attempt, settings)
 			if err == nil && len(star.Database.GetUsersByName(ctx, valid)) == 0 {
 				return valid, nil
 			}
 
-			attempt = base + strconv.Itoa(rand.IntN(100000))
+			attempt = fmt.Sprintf("%s%0*d", base, max(0, settings.MinLength-len(base)), rand.IntN(100000))
 		}
 	}
 

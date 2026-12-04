@@ -11,6 +11,15 @@ type UpdatePasswordSettingsRequest struct {
 	Algorithm  *password.Algorithm `json:"algorithm" validate:"omitempty,oneof=argon2 bcrypt"`
 }
 
+type UpdateUsernameSettingsRequest struct {
+	MinLength       *int  `json:"min_length" validate:"omitempty,min=1,max=64"`
+	MaxLength       *int  `json:"max_length" validate:"omitempty,min=1,max=64"`
+	AllowDash       *bool `json:"allow_dash"`
+	AllowDots       *bool `json:"allow_dots"`
+	AllowUnderscore *bool `json:"allow_underscore"`
+	AllowSpaces     *bool `json:"allow_spaces"`
+}
+
 type UpdateSettingsRequest struct {
 	AllowRegistration      *bool                          `json:"allow_registration" validate:"omitempty"`
 	AllowLogins            *bool                          `json:"allow_logins" validate:"omitempty"`
@@ -22,6 +31,7 @@ type UpdateSettingsRequest struct {
 	TrackBirthdays         *bool                          `json:"track_birthdays" validate:"omitempty"`
 	MinimumAge             *int                           `json:"minimum_age" validate:"omitempty,min=0,max=120"`
 	PasswordSettings       *UpdatePasswordSettingsRequest `json:"password_settings" validate:"omitempty"`
+	UsernameSettings       *UpdateUsernameSettingsRequest `json:"username_settings" validate:"omitempty"`
 	EmailProvider          *string                        `json:"email_provider" validate:"omitempty,oneof=disabled smtp resend"`
 	EmailSender            *string                        `json:"email_sender" validate:"omitempty,max=320"`
 	SMTPHost               *string                        `json:"smtp_host" validate:"omitempty,max=255"`

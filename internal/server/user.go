@@ -140,10 +140,11 @@ func requireManagement(ctx fiber.Ctx, user *database.User) error {
 }
 
 func getRegisterRequirements(ctx fiber.Ctx) error {
-	policy := common.GetState(ctx).Settings.Load().GetAgePolicy()
+	settings := common.GetState(ctx).Settings.Load()
+	policy := settings.GetAgePolicy()
 
 	return ctx.JSON(types.RegisterRequirements{
-		Username:         username.DefaultSettings,
+		Username:         *settings.GetUsernameSettings(),
 		BirthdayTracked:  policy.Tracked,
 		BirthdayRequired: policy.Enabled(),
 	})
@@ -158,7 +159,7 @@ func optionalName(value *string) *string {
 }
 
 func newManagedUser(settings *database.Settings, profile *types.UserProfileRequest, created time.Time) (*database.User, *database.UserEmail, error) {
-	name, err := username.ValidateUsername(profile.Username, &username.DefaultSettings)
+	name, err := username.ValidateUsername(profile.Username, settings.GetUsernameSettings())
 	if err != nil {
 		return nil, nil, fiber.NewError(400, err.Error())
 	}
@@ -227,7 +228,7 @@ func registerUser(ctx fiber.Ctx) error {
 		return err
 	}
 
-	username, err := username.ValidateUsername(request.Username, &username.DefaultSettings)
+	username, err := username.ValidateUsername(request.Username, settings.GetUsernameSettings())
 	if err != nil {
 		return fiber.NewError(400, err.Error())
 	}
@@ -322,7 +323,7 @@ func createServiceUser(ctx fiber.Ctx) error {
 		return err
 	}
 
-	name, err := username.ValidateUsername(data.Username, &username.DefaultSettings)
+	name, err := username.ValidateUsername(data.Username, star.Settings.Load().GetUsernameSettings())
 	if err != nil {
 		return fiber.NewError(400, err.Error())
 	}
@@ -595,7 +596,7 @@ func patchUser(ctx fiber.Ctx) error {
 	before := *user
 
 	if data.Username != nil && *data.Username != user.Name {
-		sanitized, err := username.ValidateUsername(*data.Username, &username.DefaultSettings)
+		sanitized, err := username.ValidateUsername(*data.Username, star.Settings.Load().GetUsernameSettings())
 		if err != nil {
 			return fiber.NewError(400, err.Error())
 		}
@@ -743,7 +744,7 @@ func adminUpdateUser(ctx fiber.Ctx) error {
 	before := *user
 
 	if data.Username != nil && *data.Username != user.Name {
-		sanitized, err := username.ValidateUsername(*data.Username, &username.DefaultSettings)
+		sanitized, err := username.ValidateUsername(*data.Username, star.Settings.Load().GetUsernameSettings())
 		if err != nil {
 			return fiber.NewError(400, err.Error())
 		}

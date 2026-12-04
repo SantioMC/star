@@ -5,6 +5,7 @@ import (
 	"github.com/tubblelive/star/internal/database"
 	"github.com/tubblelive/star/internal/email"
 	"github.com/tubblelive/star/internal/password"
+	"github.com/tubblelive/star/internal/username"
 )
 
 type AdminSettings struct {
@@ -18,6 +19,7 @@ type AdminSettings struct {
 	TrackBirthdays         bool                       `json:"track_birthdays"`
 	MinimumAge             int                        `json:"minimum_age"`
 	PasswordSettings       password.PasswordSetttings `json:"password_settings"`
+	UsernameSettings       username.Settings          `json:"username_settings"`
 	EmailProvider          email.Provider             `json:"email_provider"`
 	EmailSender            string                     `json:"email_sender"`
 	SMTPHost               string                     `json:"smtp_host"`
@@ -34,7 +36,7 @@ type AdminSettings struct {
 	RequireAdminMFA        bool                       `json:"require_admin_mfa"`
 }
 
-func TransformSettings(settings database.Settings, passwordSettings password.PasswordSetttings) AdminSettings {
+func TransformSettings(settings database.Settings) AdminSettings {
 	return AdminSettings{
 		AllowRegistration:      settings.AllowRegistration,
 		AllowLogins:            settings.AllowLogins,
@@ -45,7 +47,8 @@ func TransformSettings(settings database.Settings, passwordSettings password.Pas
 		BlockDisposableEmails:  settings.BlockDisposableEmails,
 		TrackBirthdays:         settings.TrackBirthdays,
 		MinimumAge:             settings.MinimumAge,
-		PasswordSettings:       passwordSettings,
+		PasswordSettings:       *settings.GetPasswordSettings(),
+		UsernameSettings:       *settings.GetUsernameSettings(),
 		EmailProvider:          settings.EmailProvider,
 		EmailSender:            settings.EmailSender,
 		SMTPHost:               settings.SMTPHost,

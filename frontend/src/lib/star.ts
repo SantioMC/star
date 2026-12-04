@@ -1568,6 +1568,7 @@ export interface ServerSettings {
   track_birthdays: boolean;
   minimum_age: number;
   password_settings: PasswordSettings;
+  username_settings: UsernameRules;
   email_provider: EmailProvider;
   email_sender: string;
   smtp_host: string;
@@ -1595,6 +1596,7 @@ export interface UpdateServerSettingsRequest {
   track_birthdays?: boolean;
   minimum_age?: number;
   password_settings?: Partial<PasswordSettings>;
+  username_settings?: Partial<UsernameRules>;
   email_provider?: EmailProvider;
   email_sender?: string;
   smtp_host?: string;

@@ -73,7 +73,7 @@ func getSettings(ctx fiber.Ctx) error {
 		return err
 	}
 
-	return ctx.JSON(transformer.TransformSettings(*settings, *settings.GetPasswordSettings()))
+	return ctx.JSON(transformer.TransformSettings(*settings))
 }
 
 func getDisposableDomains(ctx fiber.Ctx) error {
@@ -144,6 +144,15 @@ func validateSettings(settings *database.Settings, passwordSettings *password.Pa
 
 	if passwordSettings.Algorithm == password.AlgorithmBcrypt && passwordSettings.MaxLength > 72 {
 		return fiber.NewError(400, "bcrypt only supports passwords up to 72 bytes, lower the maximum password length to 72 or less")
+	}
+
+	usernameSettings := settings.GetUsernameSettings()
+	if usernameSettings.MinLength < 1 || usernameSettings.MaxLength > 64 {
+		return fiber.NewError(400, "Usernames must be between 1 and 64 characters long")
+	}
+
+	if usernameSettings.MaxLength < usernameSettings.MinLength {
+		return fiber.NewError(400, "The maximum username length must be greater than the minimum username length")
 	}
 
 	if err := settings.GetEmailConfig().Validate(); err != nil {
@@ -241,6 +250,10 @@ func updateSettings(ctx fiber.Ctx) error {
 	applyEmailSettings(settings, &request)
 	applyCaptchaSettings(settings, &request)
 
+	if err := applyUsernameSettings(settings, request.UsernameSettings); err != nil {
+		return err
+	}
+
 	currentPasswordSettings := *settings.GetPasswordSettings()
 	passwordSettings := currentPasswordSettings
 
@@ -304,7 +317,7 @@ func updateSettings(ctx fiber.Ctx) error {
 		audit.With("secrets_changed", changedSecrets(&request)),
 	)
 
-	return ctx.JSON(transformer.TransformSettings(*settings, passwordSettings))
+	return ctx.JSON(transformer.TransformSettings(*settings))
 }
 
 func testEmailSettings(ctx fiber.Ctx) error {
@@ -427,6 +440,51 @@ func applyEmailSettings(settings *database.Settings, request *types.UpdateSettin
 	if request.ResendAPIKey != nil {
 		settings.ResendAPIKey = strings.TrimSpace(*request.ResendAPIKey)
 	}
+}
+
+func applyUsernameSettings(settings *database.Settings, update *types.UpdateUsernameSettingsRequest) error {
+	if update == nil {
+		return nil
+	}
+
+	current := *settings.GetUsernameSettings()
+	usernameSettings := current
+
+	if update.MinLength != nil {
+		usernameSettings.MinLength = *update.MinLength
+	}
+
+	if update.MaxLength != nil {
+		usernameSettings.MaxLength = *update.MaxLength
+	}
+
+	if update.AllowDash != nil {
+		usernameSettings.AllowDash = *update.AllowDash
+	}
+
+	if update.AllowDots != nil {
+		usernameSettings.AllowDots = *update.AllowDots
+	}
+
+	if update.AllowUnderscore != nil {
+		usernameSettings.AllowUnderscore = *update.AllowUnderscore
+	}
+
+	if update.AllowSpaces != nil {
+		usernameSettings.AllowSpaces = *update.AllowSpaces
+	}
+
+	if usernameSettings == current {
+		return nil
+	}
+
+	encoded, err := json.Marshal(usernameSettings)
+	if err != nil {
+		return err
+	}
+
+	settings.UsernameSettings = string(encoded)
+	return nil
 }
 
 func applyCaptchaSettings(settings *database.Settings, request *types.UpdateSettingsRequest) {
