@@ -173,7 +173,7 @@
                                     {:else if enrollError}
                                         <p
                                             role="alert"
-                                            class="text-sm text-red-300"
+                                            class="text-sm text-danger"
                                         >
                                             {enrollError}
                                         </p>
@@ -209,7 +209,7 @@
                             {#if verifyError}
                                 <p
                                     role="alert"
-                                    class="text-sm text-red-300 text-center"
+                                    class="text-sm text-danger text-center"
                                 >
                                     {verifyError}
                                 </p>

@@ -40,8 +40,11 @@
         if (saving || !dirty || issue) return;
 
         saving = true;
-        await onsave();
-        saving = false;
+        try {
+            await onsave();
+        } finally {
+            saving = false;
+        }
     };
 </script>
 

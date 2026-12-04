@@ -4,6 +4,7 @@
     import { branding, loadBranding } from "@/branding";
     import { Toaster } from "@/components/ui/sonner";
     import { isLoggedIn, restoreSession } from "@/index";
+    import { theme } from "@/theme";
     import { onMount } from "svelte";
     import "./layout.css";
 
@@ -44,9 +45,9 @@
 <Toaster
     position="bottom-right"
     duration={3000}
-    theme="dark"
+    theme={$theme}
     richColors
-    style="--normal-bg: var(--color-background-100); --normal-text: var(--color-text); --normal-border: var(--border); --success-bg: var(--normal-bg); --success-border: var(--normal-border); --info-bg: var(--normal-bg); --info-border: var(--normal-border); --warning-bg: var(--normal-bg); --warning-border: var(--normal-border); --error-bg: var(--normal-bg); --error-border: var(--normal-border);"
+    style="--normal-bg: var(--color-background-100); --normal-text: var(--color-foreground); --normal-border: var(--color-background-200); --success-bg: var(--normal-bg); --success-border: var(--normal-border); --success-text: var(--color-success); --info-bg: var(--normal-bg); --info-border: var(--normal-border); --info-text: var(--color-info); --warning-bg: var(--normal-bg); --warning-border: var(--normal-border); --warning-text: var(--color-warning); --error-bg: var(--normal-bg); --error-border: var(--normal-border); --error-text: var(--color-danger);"
 />
 
 {#if ready}

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"net/url"
 	"strings"
 	"time"
 
@@ -160,15 +161,27 @@ func isMissing(err error) bool {
 func simplify(err error) error {
 	var apiError smithy.APIError
 	var networkError *net.OpError
+	var requestError *url.Error
 
 	switch {
 	case err == nil:
 		return nil
 	case errors.As(err, &apiError):
 		return fmt.Errorf("%s: %s", apiError.ErrorCode(), apiError.ErrorMessage())
+	case errors.As(err, &networkError) && errors.As(err, &requestError):
+		return fmt.Errorf("%s: %w", hostOf(requestError.URL), networkError)
 	case errors.As(err, &networkError):
 		return networkError
 	default:
 		return err
 	}
+}
+
+func hostOf(raw string) string {
+	parsed, err := url.Parse(raw)
+	if err != nil || parsed.Host == "" {
+		return raw
+	}
+
+	return parsed.Host
 }

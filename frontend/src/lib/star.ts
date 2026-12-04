@@ -172,7 +172,19 @@ const orTypedError = async <E>(e: Error): Promise<E> => {
   return e.response.json<E>();
 };
 
-const orError = async (e: Error) => orTypedError<StarError>(e);
+const orError = async (e: Error): Promise<StarError> => {
+  try {
+    return await orTypedError<StarError>(e);
+  } catch {
+    const status = e instanceof HTTPError ? e.response.status : 0;
+    const message =
+      status > 0
+        ? `Star returned an unexpected response (${status})`
+        : "Couldn't reach Star, check your connection";
+
+    return { error: true, status, message };
+  }
+};
 
 export const getAuthUrl = () => `${API_URL}/oauth/authorize`;
 export const getTokenUrl = () => `${API_URL}/oauth/token`;

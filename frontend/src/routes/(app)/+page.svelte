@@ -219,9 +219,9 @@
     );
 
     const emailColor = (email: star.Email): string => {
-        if (!email.verified) return "#bb9955";
-        if (email.primary) return "#99aadd";
-        return "#99dd99";
+        if (!email.verified) return "var(--color-warning)";
+        if (email.primary) return "var(--color-info)";
+        return "var(--color-success)";
     };
 </script>
 
@@ -347,13 +347,13 @@
                         <td class="pr-2 font-mono text-xs">
                             <div class="flex justify-end">
                                 {#if email.primary}
-                                    <span class="text-green-300/75 px-3">
+                                    <span class="text-success px-3">
                                         primary
                                     </span>
                                 {:else if email.verified}
                                     <Button
                                         variant="ghost"
-                                        class="text-xs text-orange-300"
+                                        class="text-xs text-primary-text"
                                         disabled={pendingAction != null}
                                         onclick={() => makePrimary(email)}
                                     >
@@ -362,7 +362,7 @@
                                 {:else if !email.verified}
                                     <Button
                                         variant="ghost"
-                                        class="text-xs text-yellow-300"
+                                        class="text-xs text-warning"
                                         disabled={pendingAction != null}
                                         onclick={() =>
                                             resendVerification(email)}
@@ -379,7 +379,7 @@
                                 aria-label="Remove {email.email}"
                                 onclick={() => confirmDelete(email)}
                             >
-                                <Icon icon="trash" class="text-red-400" />
+                                <Icon icon="trash" class="text-danger" />
                             </Button>
                         </td>
                     </tr>

@@ -1,19 +1,19 @@
 <script lang="ts" module>
     const tones = {
         warning: {
-            container: "border-amber-400/30 bg-amber-400/5",
-            icon: "text-amber-300",
-            title: "text-amber-200",
+            container: "border-warning/30 bg-warning/5",
+            icon: "text-warning",
+            title: "text-warning-strong",
         },
         info: {
-            container: "border-sky-400/30 bg-sky-400/5",
-            icon: "text-sky-300",
-            title: "text-sky-200",
+            container: "border-info/30 bg-info/5",
+            icon: "text-info",
+            title: "text-info-strong",
         },
         danger: {
-            container: "border-red-400/30 bg-red-400/5",
-            icon: "text-red-300",
-            title: "text-red-200",
+            container: "border-danger/30 bg-danger/5",
+            icon: "text-danger",
+            title: "text-danger-strong",
         },
     } as const;
 

@@ -6,16 +6,44 @@
   --color-primary-foreground: oklch(
     from var(--color-primary) clamp(0.18, (0.65 - l) * 999, 1) 0 0
   );
+  --color-primary-text: light-dark(
+    oklch(from var(--color-primary) min(l, 0.5) c h),
+    var(--color-primary)
+  );
 }
 
-@theme {
-  --color-background: #0c0a09;
-  --color-background-100: #141110;
-  --color-background-200: #2a2421;
-  --color-hover: #1a1614;
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme]), :root:not([data-theme]) *) {
+      @slot;
+    }
+  }
+}
+
+@theme static {
+  --color-background: light-dark(#f7f5f2, #0c0a09);
+  --color-background-100: light-dark(#ffffff, #141110);
+  --color-background-200: light-dark(#e5ded7, #2a2421);
+  --color-hover: light-dark(#f2ede8, #1a1614);
   --color-primary: #e0a458;
-  --color-muted: #7a6e65;
-  --color-foreground: #ede7e1;
+  --color-muted: light-dark(#6b6058, #7a6e65);
+  --color-foreground: light-dark(#1c1917, #ede7e1);
+  --color-success: light-dark(#047857, #5ee9b5);
+  --color-warning: light-dark(#a14a08, #ffd230);
+  --color-warning-strong: light-dark(#7c3a06, #fee685);
+  --color-danger: light-dark(#b91c1c, #ffa2a2);
+  --color-danger-strong: light-dark(#991b1b, #ffc9c9);
+  --color-info: light-dark(#0369a1, #74d4ff);
+  --color-info-strong: light-dark(#075985, #b8e6fe);
+  --color-backdrop: light-dark(rgb(28 25 23 / 0.4), rgb(0 0 0 / 0.7));
+
+  --shadow-popover:
+    0 20px 25px -5px light-dark(rgb(28 25 23 / 0.1), rgb(0 0 0 / 0.4)),
+    0 8px 10px -6px light-dark(rgb(28 25 23 / 0.06), rgb(0 0 0 / 0.4));
 
   --font-sans: "Instrument Sans", sans-serif;
   --font-serif: "Exo", sans-serif;
@@ -30,7 +58,16 @@
 }
 
 html {
+  color-scheme: light dark;
   @apply bg-background;
+}
+
+html[data-theme="light"] {
+  color-scheme: light;
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
 }
 
 body {
@@ -51,7 +88,7 @@ hr {
 }
 
 table tr {
-  @apply not-last:border-b border-background-200 transition-colors hover:bg-background/30;
+  @apply not-last:border-b border-background-200 transition-colors hover:bg-background-200/40;
 }
 
 table td {

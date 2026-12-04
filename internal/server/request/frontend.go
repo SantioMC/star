@@ -36,7 +36,7 @@ func renderPage(nonce string) (string, error) {
 	}
 
 	renderedScript := fmt.Sprintf("<script nonce='%s'>", nonce)
-	rendered := strings.Replace(string(data), "<script>", renderedScript, 1)
+	rendered := strings.ReplaceAll(string(data), "<script>", renderedScript)
 
 	return rendered, nil
 }

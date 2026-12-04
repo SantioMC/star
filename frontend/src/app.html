@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -10,6 +10,14 @@
       crossorigin="anonymous"
       referrerpolicy="no-referrer"
     />
+    <script>
+      try {
+        const theme = localStorage.getItem("star_theme");
+        if (theme === "light" || theme === "dark") {
+          document.documentElement.dataset.theme = theme;
+        }
+      } catch {}
+    </script>
 
     %sveltekit.head%
   </head>
