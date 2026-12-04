@@ -22,6 +22,29 @@ const (
 	UserTypeService UserType = "service"
 )
 
+type UserSort string
+
+const (
+	UserSortRole   UserSort = "role"
+	UserSortNewest UserSort = "newest"
+	UserSortOldest UserSort = "oldest"
+)
+
+func (sort UserSort) Valid() bool {
+	switch sort {
+	case UserSortRole, UserSortNewest, UserSortOldest:
+		return true
+	default:
+		return false
+	}
+}
+
+type UserFilter struct {
+	Query string
+	Type  UserType
+	Sort  UserSort
+}
+
 type User struct {
 	tampering.Seal
 	ID             string       `json:"id"`
@@ -62,52 +85,39 @@ func (db *Database) GetUserByID(ctx context.Context, id string) *User {
 	return &user
 }
 
-func (db *Database) GetUsers(ctx context.Context, userType UserType, page int, limit int) []User {
+func (db *Database) GetUsers(ctx context.Context, filter UserFilter, page int, limit int) []User {
 	users, err := list[User](
 		ctx,
 		db,
 		db.DB(),
 		`
-		SELECT * FROM users
-		WHERE $1 = '' OR type = $1
-		ORDER BY created_at DESC
-		LIMIT $2 OFFSET $3
+		SELECT users.* FROM users
+		LEFT JOIN (
+			SELECT role_bindings.user_id, MAX(roles.weight) AS weight
+			FROM role_bindings
+			JOIN roles ON roles.id = role_bindings.role_id
+			GROUP BY role_bindings.user_id
+		) ranked ON ranked.user_id = users.id
+		WHERE ($1 = '' OR users.id IN (
+			SELECT id FROM users WHERE name ILIKE '%' || $1 || '%'
+			UNION
+			SELECT user_id FROM user_emails WHERE email ILIKE '%' || $1 || '%'
+		))
+		AND ($2 = '' OR users.type = $2)
+		ORDER BY
+			CASE WHEN $3 = 'role' THEN ranked.weight END DESC NULLS LAST,
+			CASE WHEN $3 = 'oldest' THEN users.created_at END,
+			users.created_at DESC,
+			users.id
+		LIMIT $4 OFFSET $5
 		`,
-		userType, limit, (page-1)*limit,
+		filter.Query, filter.Type, filter.Sort, limit, (page-1)*limit,
 	)
 
 	if errors.Is(err, sql.ErrNoRows) {
 		return []User{}
 	} else if err != nil {
 		slog.Error("failed to get users", "err", err)
-		return []User{}
-	}
-
-	return users
-}
-
-func (db *Database) SearchUsers(ctx context.Context, query string, userType UserType, page int, limit int) []User {
-	users, err := list[User](
-		ctx,
-		db,
-		db.DB(),
-		`
-		SELECT * FROM users
-		WHERE id IN (
-			SELECT id FROM users WHERE name ILIKE '%' || $1 || '%'
-			UNION
-			SELECT user_id FROM user_emails WHERE email ILIKE '%' || $1 || '%'
-		) AND ($2 = '' OR type = $2)
-		ORDER BY created_at DESC
-		LIMIT $3 OFFSET $4
-		`,
-		query, userType, limit, (page-1)*limit,
-	)
-
-	if errors.Is(err, sql.ErrNoRows) {
-		return []User{}
-	} else if err != nil {
-		slog.Error("failed to search users", "err", err)
 		return []User{}
 	}
 

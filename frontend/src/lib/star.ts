@@ -784,9 +784,11 @@ export const getAllUsers = async (
   page: number = 1,
   query: string = "",
   type: UserType | "" = "",
+  sort: UserSort = "role",
 ) => {
   const searchParams = new URLSearchParams();
   searchParams.set("page", page.toString());
+  searchParams.set("sort", sort);
 
   if (query) {
     searchParams.set("query", query);
@@ -1883,6 +1885,8 @@ export interface User {
 }
 
 export type UserType = "regular" | "service";
+
+export type UserSort = "role" | "newest" | "oldest";
 
 export type CreateUserRequest =
   | ({ type: "regular" } & CreateRegularUserRequest)

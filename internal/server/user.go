@@ -651,15 +651,17 @@ func getAllUsers(ctx fiber.Ctx) error {
 		return err
 	}
 
-	query := ctx.Query("query")
-	userType := database.UserType(ctx.Query("type"))
-
-	var users []database.User
-	if query != "" {
-		users = star.Database.SearchUsers(ctx, query, userType, page, limit)
-	} else {
-		users = star.Database.GetUsers(ctx, userType, page, limit)
+	filter := database.UserFilter{
+		Query: ctx.Query("query"),
+		Type:  database.UserType(ctx.Query("type")),
+		Sort:  database.UserSort(ctx.Query("sort", string(database.UserSortRole))),
 	}
+
+	if !filter.Sort.Valid() {
+		return fiber.NewError(400, "sort must be one of role, newest, or oldest")
+	}
+
+	users := star.Database.GetUsers(ctx, filter, page, limit)
 
 	transformed := make([]transformer.AdminUser, len(users))
 	for idx := range users {

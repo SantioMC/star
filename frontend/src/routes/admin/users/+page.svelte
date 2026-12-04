@@ -33,6 +33,7 @@
   let loaded = $state(false);
   let query = $state("");
   let type = $state<star.UserType | "">("");
+  let sort = $state<star.UserSort>("role");
   let page = $state(1);
   let searchTask: ReturnType<typeof setTimeout> | null = null;
 
@@ -42,15 +43,21 @@
     { value: "service", label: "Service Accounts" },
   ];
 
+  const sortOptions: SelectOption<star.UserSort>[] = [
+    { value: "role", label: "Sort by Role" },
+    { value: "newest", label: "Newest First" },
+    { value: "oldest", label: "Oldest First" },
+  ];
+
   const hasNextPage = $derived(users.length >= 12);
 
   const load = async () => {
     loaded = false;
-    users = await star.getAllUsers(page, query.trim(), type);
+    users = await star.getAllUsers(page, query.trim(), type, sort);
     loaded = true;
   };
 
-  const handleType = () => {
+  const handleFilter = () => {
     page = 1;
     load();
   };
@@ -121,7 +128,13 @@
   <Select
     bind:value={type}
     options={typeOptions}
-    onchange={handleType}
+    onchange={handleFilter}
+    class="sm:w-48"
+  />
+  <Select
+    bind:value={sort}
+    options={sortOptions}
+    onchange={handleFilter}
     class="sm:w-48"
   />
 </div>
