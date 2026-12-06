@@ -226,7 +226,7 @@
     <div class="flex flex-row items-center gap-4">
         <div class="min-w-0 flex-1">
             <h1 class="leading-8 text-2xl font-semibold truncate">
-                {titleCase(role.name)}
+                {role.name}
             </h1>
             <div
                 class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted mt-0.5"

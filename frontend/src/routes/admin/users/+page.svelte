@@ -14,7 +14,7 @@
   import * as Avatar from "@/components/ui/avatar";
   import { hasPermission } from "@/index";
   import * as star from "@/star";
-  import { simpleDate, titleCase } from "@/utils";
+  import { simpleDate } from "@/utils";
   import { onMount } from "svelte";
   import CreateUserModal from "./components/create-user-modal.svelte";
   import ImportModal from "./components/import-modal.svelte";
@@ -212,7 +212,7 @@
           <td class="px-3 max-sm:hidden">
             <div class="flex flex-wrap gap-1">
               {#each user.roles as role (role.id)}
-                <Badge>{titleCase(role.name)}</Badge>
+                <Badge>{role.name}</Badge>
               {:else}
                 <span class="text-xs text-muted">None</span>
               {/each}

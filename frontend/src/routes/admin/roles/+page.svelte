@@ -13,7 +13,7 @@
     import SearchInput from "@/components/search-input.svelte";
     import { Label } from "@/components/ui/label";
     import { hasPermission } from "@/index";
-    import { simpleDate, titleCase } from "@/utils";
+    import { simpleDate } from "@/utils";
     import { onMount } from "svelte";
     import { flip } from "svelte/animate";
     import { prefersReducedMotion } from "svelte/motion";
@@ -278,7 +278,7 @@
                                 class="font-medium"
                                 onclick={(event) => event.stopPropagation()}
                             >
-                                {titleCase(role.name)}
+                                {role.name}
                             </a>
                             {#if role.internal}
                                 <Badge tone="primary">built-in</Badge>

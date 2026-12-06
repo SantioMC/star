@@ -848,16 +848,20 @@ func setUserRoles(ctx fiber.Ctx, user *database.User, roleIDs []string) error {
 		return err
 	}
 
-	if requesterID == user.ID {
-		return fiber.NewError(403, "You are not permitted to modify your own roles")
-	}
-
 	reach, err := request.GetWeight(ctx)
 	if err != nil {
 		return err
 	}
 
 	requested := slices.Compact(slices.Sorted(slices.Values(roleIDs)))
+
+	if requesterID == user.ID {
+		current := star.Database.GetUserRoles(ctx, user.ID)
+		if len(current) > 0 && !slices.Contains(requested, current[0].ID) {
+			return fiber.NewError(403, "You are not permitted to remove your highest role")
+		}
+	}
+
 	for _, roleID := range requested {
 		role := star.Database.GetRoleByID(ctx, roleID)
 		if role == nil {

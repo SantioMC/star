@@ -11,10 +11,10 @@
     import Notice from "@/components/notice.svelte";
     import RoleSelector from "@/components/role-selector.svelte";
     import { Label } from "@/components/ui/label";
-    import { hasPermission } from "@/index";
+    import { hasPermission, user as currentUser } from "@/index";
     import { PASSWORD_ALGORITHMS } from "@/passwords";
     import { getResource } from "@/resource.svelte";
-    import { formatTime, titleCase } from "@/utils";
+    import { formatTime } from "@/utils";
     import { onMount } from "svelte";
     import { toast } from "svelte-sonner";
 
@@ -23,6 +23,10 @@
 
     const canWrite = $derived(
         hasPermission("admin:user:write") && user?.manageable,
+    );
+
+    const lockedRole = $derived(
+        user?.id === $currentUser?.id ? (user?.roles[0]?.id ?? null) : null,
     );
 
     let username = $state("");
@@ -171,7 +175,7 @@
                     <tr>
                         <td class="py-2.5 pl-1">
                             <div class="flex items-center gap-2">
-                                <span>{titleCase(role.name)}</span>
+                                <span>{role.name}</span>
                                 {#if role.internal}
                                     <Badge tone="primary">built-in</Badge>
                                 {/if}
@@ -296,7 +300,7 @@
                 </h2>
             </div>
 
-            <RoleSelector bind:roles />
+            <RoleSelector bind:roles {lockedRole} />
 
             <div class="flex items-center gap-2 justify-end">
                 <Button

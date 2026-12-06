@@ -1,14 +1,15 @@
 <script lang="ts">
     import * as star from "$lib/star";
-    import { titleCase } from "@/utils";
     import { onMount } from "svelte";
     import Badge from "./badge.svelte";
     import Checkbox from "./checkbox.svelte";
 
     let {
         roles = $bindable([]),
+        lockedRole = null,
     }: {
         roles?: star.Role[];
+        lockedRole?: string | null;
     } = $props();
 
     let allRoles = $state<star.Role[]>([]);
@@ -29,18 +30,22 @@
 <div class="flex flex-col gap-1.5 max-h-80 overflow-y-auto overscroll-contain">
     {#each allRoles as role (role.id)}
         <label
-            class="flex cursor-pointer items-start gap-3 rounded-lg border border-background-200 p-3 transition-colors hover:bg-hover has-checked:border-primary/40 has-checked:bg-hover"
+            class="flex cursor-pointer items-start gap-3 rounded-lg border border-background-200 p-3 transition-colors hover:bg-hover has-checked:border-primary/40 has-checked:bg-hover has-disabled:cursor-not-allowed"
         >
             <Checkbox
                 class="mt-0.5"
                 checked={isChecked(role)}
+                disabled={role.id === lockedRole}
                 onchange={(event) => toggle(role, event.currentTarget.checked)}
             />
             <div class="flex min-w-0 flex-col gap-0.5">
                 <div class="flex items-center gap-2 text-sm">
-                    <span>{titleCase(role.name)}</span>
+                    <span>{role.name}</span>
                     {#if role.internal}
                         <Badge tone="primary">built-in</Badge>
+                    {/if}
+                    {#if role.id === lockedRole}
+                        <Badge>highest role</Badge>
                     {/if}
                 </div>
                 {#if role.description}
