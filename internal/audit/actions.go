@@ -19,6 +19,7 @@ const (
 	TargetAlert       TargetType = "alert"
 	TargetBackup      TargetType = "backup"
 	TargetImport      TargetType = "import"
+	TargetShortcut    TargetType = "shortcut"
 )
 
 const (
@@ -94,6 +95,10 @@ const (
 	ApplicationScopeCreate  Action = "application.scope_create"
 	ApplicationScopeUpdate  Action = "application.scope_update"
 	ApplicationScopeDelete  Action = "application.scope_delete"
+
+	ShortcutCreate Action = "shortcut.create"
+	ShortcutUpdate Action = "shortcut.update"
+	ShortcutDelete Action = "shortcut.delete"
 
 	ProviderCreate       Action = "provider.create"
 	ProviderUpdate       Action = "provider.update"
@@ -200,6 +205,9 @@ var Definitions = []Definition{
 	{ApplicationScopeCreate, "Application scope created", "Applications", SeverityInfo},
 	{ApplicationScopeUpdate, "Application scope updated", "Applications", SeverityInfo},
 	{ApplicationScopeDelete, "Application scope deleted", "Applications", SeverityNotice},
+	{ShortcutCreate, "Shortcut created", "Applications", SeverityNotice},
+	{ShortcutUpdate, "Shortcut updated", "Applications", SeverityNotice},
+	{ShortcutDelete, "Shortcut deleted", "Applications", SeverityNotice},
 
 	{ProviderCreate, "Social provider created", "Providers", SeverityNotice},
 	{ProviderUpdate, "Social provider updated", "Providers", SeverityNotice},

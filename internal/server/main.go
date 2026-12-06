@@ -171,6 +171,8 @@ func CreateServer(star *state.StarServer) (*fiber.App, error) {
 	api.Route("/user", userRouter)
 	api.Route("/invite", inviteRouter)
 	api.Route("/app", appRouter)
+	api.Route("/shortcut", shortcutRouter)
+	api.Route("/portal", portalRouter)
 	api.Route("/session", sessionRouter)
 	api.Route("/grant", grantRouter)
 	api.Route("/device", deviceRouter)

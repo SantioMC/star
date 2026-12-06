@@ -25,6 +25,11 @@
     import Modal from "@/components/modal.svelte";
     import RedirectUri from "@/components/provider/redirect-uri.svelte";
     import RoleSelector from "@/components/role-selector.svelte";
+    import PortalFields from "@/components/portal-fields.svelte";
+    import PortalIconField from "@/components/portal-icon-field.svelte";
+    import Switch from "@/components/switch.svelte";
+    import { cn } from "@/utils";
+    import { loadFolderNames, loadPortal } from "@/portal";
     import ScopeFields from "@/components/scope-fields.svelte";
     import ScopeItem from "@/components/scope-item.svelte";
     import Select from "@/components/select.svelte";
@@ -66,6 +71,14 @@
     let accessRoles = $state<star.Role[]>([]);
     let savingAccess = $state(false);
 
+    let showOnPortal = $state(!resource.current!.portal_hidden);
+    let savingVisibility = $state(false);
+    let portalDescription = $state(resource.current!.description);
+    let portalOpenIn = $state<star.OpenIn>(resource.current!.open_in);
+    let portalFolder = $state(resource.current!.folder);
+    let folders = $state<string[]>([]);
+    let savingPortal = $state(false);
+
     let rotateSecretModal = $state<ConfirmModal>();
     let addRedirectUriModal = $state<Modal>();
     let addScopeModal = $state<Modal>();
@@ -79,10 +92,16 @@
     const canManageAccess = $derived(canModify && canReadRoles);
 
     onMount(async () => {
-        if (!app || !canReadRoles) return;
+        if (!app) return;
 
         const assigned = app.roles;
-        const roles = await star.getAllRoles();
+        const [names, roles] = await Promise.all([
+            loadFolderNames(),
+            canReadRoles ? star.getAllRoles() : Promise.resolve([]),
+        ]);
+
+        folders = names;
+        if (!canReadRoles) return;
 
         accessRoles = roles.filter((role) => assigned.includes(role.id));
     });
@@ -178,6 +197,46 @@
 
         await refresh();
         toast.success("Successfully updated access");
+    };
+
+    const savePortal = async () => {
+        if (!app || savingPortal) return;
+
+        savingPortal = true;
+        const result = await star.updateApplication(app.id, {
+            description: portalDescription.trim(),
+            open_in: portalOpenIn,
+            folder: portalFolder.trim(),
+        });
+        savingPortal = false;
+
+        if ("error" in result) {
+            return toast.error(result.message);
+        }
+
+        await refresh();
+        if (app) portalFolder = app.folder;
+        loadPortal();
+        toast.success("Successfully updated portal settings");
+    };
+
+    const setPortalVisibility = async (visible: boolean) => {
+        if (!app) return;
+
+        savingVisibility = true;
+        const result = await star.updateApplication(app.id, {
+            portal_hidden: !visible,
+        });
+        savingVisibility = false;
+
+        if ("error" in result) {
+            showOnPortal = !visible;
+            return toast.error(result.message);
+        }
+
+        await refresh();
+        loadPortal();
+        toast.success(visible ? "Shown on the portal" : "Hidden from the portal");
     };
 
     const rotateSecret = async () => {
@@ -485,6 +544,65 @@
                     </Button>
                 </div>
             {/if}
+        </Card>
+    {/if}
+
+    {#if !app.internal}
+        <Card
+            title="Portal"
+            icon="layout-grid"
+            description={showOnPortal
+                ? `Listed on the ${$branding.name} portal for users who can sign in to it.`
+                : "Hidden from the portal. Turn it on to list this application there."}
+        >
+            {#snippet actions()}
+                <Switch
+                    bind:checked={showOnPortal}
+                    label="Show on portal"
+                    disabled={!canModify || savingVisibility}
+                    onchange={setPortalVisibility}
+                />
+            {/snippet}
+
+            <div
+                inert={!showOnPortal}
+                class={cn(
+                    "grid grid-rows-[0fr] transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none",
+                    showOnPortal && "grid-rows-[1fr]",
+                )}
+            >
+                <div class="min-h-0 overflow-hidden">
+                    <div class="flex flex-col gap-5 pt-6">
+                        <PortalIconField
+                            name={app.name}
+                            icon={app}
+                            disabled={!canModify}
+                            upload={(file) => star.uploadApplicationIcon(app!.id, file)}
+                            remove={() => star.deleteApplicationIcon(app!.id)}
+                            onchange={refresh}
+                        />
+
+                        <fieldset disabled={!canModify} class="flex flex-col gap-5">
+                            <PortalFields
+                                id="portal"
+                                bind:description={portalDescription}
+                                bind:openIn={portalOpenIn}
+                                bind:folder={portalFolder}
+                                {folders}
+                                disabled={!canModify}
+                            />
+                        </fieldset>
+
+                        {#if canModify}
+                            <div class="flex items-center gap-2 justify-end">
+                                <Button loading={savingPortal} onclick={savePortal}>
+                                    Save portal settings
+                                </Button>
+                            </div>
+                        {/if}
+                    </div>
+                </div>
+            </div>
         </Card>
     {/if}
 

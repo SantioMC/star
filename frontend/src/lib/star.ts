@@ -32,6 +32,7 @@ export type StarPermission =
   | "user:data:export"
   | "application:create"
   | "application:read"
+  | "portal:view"
   | "application:write"
   | "application:delete"
   | "admin:user:read"
@@ -1092,6 +1093,81 @@ export const deleteApplicationScope = async (app: string, scope: string) => {
     .catch(orError);
 };
 
+export const uploadApplicationIcon = async (app: string, icon: Blob) => {
+  return api
+    .put(`api/app/${encodeURIComponent(app)}/icon`, { body: icon })
+    .json<{ success: boolean }>()
+    .catch(orError);
+};
+
+export const deleteApplicationIcon = async (app: string) => {
+  return api
+    .delete(`api/app/${encodeURIComponent(app)}/icon`)
+    .json<{ success: boolean }>()
+    .catch(orError);
+};
+
+export const getPortal = async () => {
+  return api
+    .get("api/portal")
+    .json<PortalEntry[]>()
+    .catch((_) => null);
+};
+
+export const getShortcuts = async () => {
+  return api
+    .get("api/shortcut")
+    .json<AdminShortcut[]>()
+    .catch((_) => [] as AdminShortcut[]);
+};
+
+export const getShortcut = async (id: string) => {
+  return api
+    .get(`api/shortcut/${encodeURIComponent(id)}`)
+    .json<AdminShortcut>()
+    .catch((_) => null);
+};
+
+export const createShortcut = async (
+  data: ShortcutChanges & { name: string; url: string },
+) => {
+  return api
+    .post("api/shortcut", { json: data })
+    .json<AdminShortcut>()
+    .catch(orError);
+};
+
+export const updateShortcut = async (id: string, changes: ShortcutChanges) => {
+  return api
+    .patch(`api/shortcut/${encodeURIComponent(id)}`, { json: changes })
+    .json<AdminShortcut>()
+    .catch(orError);
+};
+
+export const deleteShortcut = async (id: string) => {
+  return api
+    .delete(`api/shortcut/${encodeURIComponent(id)}`)
+    .json<{ success: boolean }>()
+    .catch(orError);
+};
+
+export const uploadShortcutIcon = async (id: string, icon: Blob) => {
+  return api
+    .put(`api/shortcut/${encodeURIComponent(id)}/icon`, { body: icon })
+    .json<{ success: boolean }>()
+    .catch(orError);
+};
+
+export const deleteShortcutIcon = async (id: string) => {
+  return api
+    .delete(`api/shortcut/${encodeURIComponent(id)}/icon`)
+    .json<{ success: boolean }>()
+    .catch(orError);
+};
+
+export const portalIconSrc = (path: string) =>
+  `${API_URL.replace(/\/?$/, "/")}${path}`;
+
 export const rotateApplicationSecret = async (app: string) => {
   return api
     .post(`api/app/${encodeURIComponent(app)}/rotate`)
@@ -1848,6 +1924,50 @@ export interface AppChanges {
   signing_algorithm?: SigningAlgorithm;
   role_restricted?: boolean;
   roles?: string[];
+  portal_hidden?: boolean;
+  description?: string;
+  open_in?: OpenIn;
+  folder?: string;
+}
+
+export type OpenIn = "new_tab" | "same_tab";
+
+export interface PortalIcon {
+  icon_url: string | null;
+  icon_source: "upload" | "favicon" | null;
+}
+
+export interface PortalEntry {
+  kind: "application" | "shortcut";
+  id: string;
+  name: string;
+  url: string;
+  description: string;
+  open_in: OpenIn;
+  folder: string;
+  icon_url: string | null;
+}
+
+export interface AdminShortcut extends PortalIcon {
+  id: string;
+  name: string;
+  url: string;
+  description: string;
+  open_in: OpenIn;
+  folder: string;
+  role_restricted: boolean;
+  roles: string[];
+  created_at: string;
+}
+
+export interface ShortcutChanges {
+  name?: string;
+  url?: string;
+  description?: string;
+  open_in?: OpenIn;
+  folder?: string;
+  role_restricted?: boolean;
+  roles?: string[];
 }
 
 export interface ApplicationSecretResponse {
@@ -2103,7 +2223,7 @@ export type ApplicationConsent = "default" | "explicit" | "implicit";
 
 export type SigningAlgorithm = "ES512" | "RS256";
 
-export interface AdminApplication {
+export interface AdminApplication extends PortalIcon {
   id: string;
   kind: "public" | "confidential";
   name: string;
@@ -2122,6 +2242,10 @@ export interface AdminApplication {
   signing_algorithm: SigningAlgorithm;
   role_restricted: boolean;
   roles: string[];
+  portal_hidden: boolean;
+  description: string;
+  open_in: OpenIn;
+  folder: string;
   scopes: ApplicationScope[];
   builtin_scopes?: BuiltinScope[];
   created_at: string;

@@ -29,7 +29,7 @@
         const connected = page.url.searchParams.get("connected");
         const error = page.url.searchParams.get("connection_error");
 
-        if (connected || error) replaceState(resolve("/"), {});
+        if (connected || error) replaceState(resolve("/profile"), {});
         if (error) toast.error(error);
 
         connections = await star.getConnections();

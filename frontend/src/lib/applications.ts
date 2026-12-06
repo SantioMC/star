@@ -1,9 +1,21 @@
 import type { SelectOption } from "@/components/select.svelte";
+import type { TabItem } from "@/components/tabs.svelte";
 import type {
   AdminApplication,
   ApplicationConsent,
+  OpenIn,
   SigningAlgorithm,
 } from "@/star";
+
+export const PORTAL_ADMIN_TABS: TabItem[] = [
+  { label: "Applications", href: "/admin/apps", icon: "package" },
+  { label: "Shortcuts", href: "/admin/apps/shortcuts", icon: "external-link" },
+];
+
+export const OPEN_IN_OPTIONS: SelectOption<OpenIn>[] = [
+  { value: "new_tab", label: "New tab" },
+  { value: "same_tab", label: "Same tab" },
+];
 
 export type ClientKind = AdminApplication["kind"];
 

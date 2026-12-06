@@ -16,6 +16,8 @@
     import Modal from "@/components/modal.svelte";
     import PageHeader from "@/components/page-header.svelte";
     import SearchInput from "@/components/search-input.svelte";
+    import Tabs from "@/components/tabs.svelte";
+    import { PORTAL_ADMIN_TABS } from "@/applications";
     import Select from "@/components/select.svelte";
     import { Label } from "@/components/ui/label";
     import { hasPermission } from "@/index";
@@ -106,6 +108,8 @@
     {/snippet}
 </PageHeader>
 
+<Tabs items={PORTAL_ADMIN_TABS} label="Applications and shortcuts" />
+
 <SearchInput
     bind:value={query}
     placeholder="Search by name, client ID or URL"
@@ -157,6 +161,9 @@
                                     {/if}
                                     {#if app.development_mode}
                                         <Badge tone="warning">development</Badge>
+                                    {/if}
+                                    {#if app.portal_hidden && !app.internal}
+                                        <Badge>hidden from portal</Badge>
                                     {/if}
                                 </div>
                                 <p class="truncate font-mono text-xs text-muted">

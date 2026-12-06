@@ -344,6 +344,20 @@ func (db *Database) userRoles(ctx context.Context, userID string, withDefault bo
 	)
 }
 
+func (db *Database) GetUserRoleIDs(ctx context.Context, userID string) ([]string, error) {
+	roles, err := db.userRoles(ctx, userID, false)
+	if err != nil {
+		return nil, err
+	}
+
+	roleIDs := make([]string, len(roles))
+	for idx, role := range roles {
+		roleIDs[idx] = role.ID
+	}
+
+	return roleIDs, nil
+}
+
 func (db *Database) rolePermissions(ctx context.Context, roles []Role) ([]Permission, error) {
 	roleIDs := make([]string, len(roles))
 	for idx, role := range roles {
