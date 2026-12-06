@@ -89,6 +89,14 @@ func Authorize(ctx fiber.Ctx) error {
 	}
 
 	state := ctx.Query("state")
+	if len(state) > 4096 {
+		return redirectError(ctx, redirectURI, Oauth2ErrorInvalidRequest, "The state parameter may not be longer than 4096 characters", "")
+	}
+
+	if len(ctx.Query("nonce")) > 4096 {
+		return redirectError(ctx, redirectURI, Oauth2ErrorInvalidRequest, "The nonce parameter may not be longer than 4096 characters", state)
+	}
+
 	responseType := ctx.Query("response_type")
 
 	if responseType == "" {

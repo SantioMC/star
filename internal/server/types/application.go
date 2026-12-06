@@ -52,8 +52,8 @@ type CreateApplicationAuthorizationRequest struct {
 	CodeChallenge       *string `json:"code_challenge" validate:"omitempty"`
 	CodeChallengeMethod *string `json:"code_challenge_method" validate:"omitempty"`
 	RedirectURI         string  `json:"redirect_uri" validate:"required"`
-	State               *string `json:"state" validate:"omitempty"`
-	Nonce               *string `json:"nonce" validate:"omitempty"`
+	State               *string `json:"state" validate:"omitempty,max=4096"`
+	Nonce               *string `json:"nonce" validate:"omitempty,max=4096"`
 	Consent             bool    `json:"consent"`
 }
 
