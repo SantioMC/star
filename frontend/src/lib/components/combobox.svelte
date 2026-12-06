@@ -29,6 +29,7 @@
 
 <Combobox.Root
     type="single"
+    allowDeselect={false}
     bind:open
     {disabled}
     value={value}
