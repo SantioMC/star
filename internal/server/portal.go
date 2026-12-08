@@ -25,7 +25,6 @@ import (
 func portalRouter(router fiber.Router) {
 	router.Get("/", middleware.RequireAuth, middleware.RequireScope(openid.ScopeUserAppsRead), middleware.RequirePermission(permission.PermissionViewPortal), getPortal)
 
-	// ponytail: public like the branding logo, so <img> works without a bearer token; ids are random and icons are cosmetic
 	router.Get("/icon/:entry", getPortalIcon)
 }
 
@@ -162,7 +161,6 @@ func refreshFavicon(ctx fiber.Ctx, star *state.StarServer, entryID string, url s
 		return
 	}
 
-	// ponytail: backfills entries saved before they had a favicon without holding up the save; retried on each save while the site has none
 	entryID, url = strings.Clone(entryID), strings.Clone(url)
 
 	go func() {
