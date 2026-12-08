@@ -140,17 +140,17 @@
 </div>
 
 <Card class="p-2 sm:p-3">
-  <table class="w-full text-sm">
+  <table class="w-full table-fixed text-sm">
     <thead>
       <tr class="hover:bg-transparent">
         <th class="px-3 text-xs font-medium text-muted select-none"> User </th>
         <th
-          class="px-3 text-xs font-medium text-muted select-none max-sm:hidden"
+          class="w-56 px-3 text-xs font-medium text-muted select-none max-sm:hidden"
         >
           Roles
         </th>
         <th
-          class="px-3 text-xs font-medium text-muted select-none text-right max-sm:hidden"
+          class="w-28 px-3 text-xs font-medium text-muted select-none text-right max-sm:hidden"
         >
           Joined
         </th>
