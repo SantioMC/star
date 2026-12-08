@@ -61,6 +61,10 @@ type Application struct {
 	PrivilegedScopes bool               `json:"privileged_scopes" db:"privileged_scopes"`
 	SigningAlgorithm KeyAlgorithm       `json:"signing_algorithm" db:"signing_algorithm"`
 	RoleRestricted   bool               `json:"role_restricted" db:"role_restricted"`
+	PortalHidden     bool               `json:"portal_hidden" db:"portal_hidden"`
+	Description      string             `json:"description"`
+	OpenIn           OpenIn             `json:"open_in" db:"open_in"`
+	Folder           string             `json:"folder"`
 	CreatedAt        time.Time          `json:"created_at" db:"created_at"`
 }
 
@@ -221,8 +225,9 @@ func (db *Database) CreateApplication(ctx context.Context, application *Applicat
 			id, kind, name, namespace, application_url, client_id,
 			client_secret, internal, token_duration,
 			session_duration, redirect_uris, development_mode,
-			created_at, consent, privileged_scopes, signing_algorithm
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+			created_at, consent, privileged_scopes, signing_algorithm,
+			portal_hidden, description, open_in, folder
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
 		`,
 		application.ID,
 		application.Kind,
@@ -240,6 +245,10 @@ func (db *Database) CreateApplication(ctx context.Context, application *Applicat
 		application.Consent,
 		application.PrivilegedScopes,
 		application.SigningAlgorithm,
+		application.PortalHidden,
+		application.Description,
+		application.OpenIn,
+		application.Folder,
 	)
 }
 
@@ -259,8 +268,9 @@ func (db *Database) updateApplication(ctx context.Context, execer sqlx.ExtContex
 		client_secret = $4, internal = $5, token_duration = $6,
 		session_duration = $7, redirect_uris = $8, development_mode = $9,
 		kind = $10, namespace = $11, consent = $12, privileged_scopes = $13,
-		signing_algorithm = $14, role_restricted = $15, device_flow = $16
-		WHERE id = ANY($17)
+		signing_algorithm = $14, role_restricted = $15, device_flow = $16,
+		portal_hidden = $17, description = $18, open_in = $19, folder = $20
+		WHERE id = ANY($21)
 		`,
 		application.Name,
 		application.ApplicationURL,
@@ -278,6 +288,10 @@ func (db *Database) updateApplication(ctx context.Context, execer sqlx.ExtContex
 		application.SigningAlgorithm,
 		application.RoleRestricted,
 		application.DeviceFlow,
+		application.PortalHidden,
+		application.Description,
+		application.OpenIn,
+		application.Folder,
 	)
 
 	return err
@@ -430,6 +444,10 @@ func (db *Database) DeleteApplicationByID(ctx context.Context, id string) error 
 	}
 
 	if _, err := tx.ExecContext(ctx, `DELETE FROM applications WHERE id = $1`, id); err != nil {
+		return err
+	}
+
+	if _, err := tx.ExecContext(ctx, `DELETE FROM portal_icons WHERE entry_id = $1`, id); err != nil {
 		return err
 	}
 

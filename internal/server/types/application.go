@@ -8,11 +8,18 @@ type CreateApplicationRequest struct {
 	ApplicationURL string  `json:"url" validate:"required,max=255"`
 	ClientID       *string `json:"client_id" validate:"omitempty"`
 	Namespace      *string `json:"namespace" validate:"omitempty,max=32"`
+	Description    string  `json:"description" validate:"max=255"`
+	PortalHidden   bool    `json:"portal_hidden"`
+	OpenIn         *string `json:"open_in" validate:"omitempty"`
+	Folder         string  `json:"folder" validate:"max=64"`
 }
 
 type UpdateApplicationRequest struct {
 	Name             *string         `json:"name" validate:"omitempty,min=1,max=64"`
-	Description      *string         `json:"description" validate:"omitempty"`
+	Description      *string         `json:"description" validate:"omitempty,max=255"`
+	PortalHidden     *bool           `json:"portal_hidden" validate:"omitempty"`
+	OpenIn           *string         `json:"open_in" validate:"omitempty"`
+	Folder           *string         `json:"folder" validate:"omitempty,max=64"`
 	Kind             *string         `json:"kind" validate:"omitempty"`
 	Consent          *string         `json:"consent" validate:"omitempty"`
 	ApplicationURL   *string         `json:"url" validate:"omitempty,max=255"`

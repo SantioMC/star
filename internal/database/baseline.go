@@ -109,6 +109,8 @@ var sealedTables = []sealedTable{
 	tableOf[Application](),
 	tableOf[ApplicationRoleBinding](),
 	tableOf[ApplicationScope](),
+	tableOf[Shortcut](),
+	tableOf[ShortcutRoleBinding](),
 	tableOf[SigningKey](),
 	tableOf[Totp](),
 	tableOf[Passkey](),

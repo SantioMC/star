@@ -11,6 +11,8 @@
   import Segmented from "@/components/segmented.svelte";
   import type { SelectOption } from "@/components/select.svelte";
   import { theme, type Theme } from "@/theme";
+  import { loadPortal, portalEntries } from "@/portal";
+  import { onMount } from "svelte";
 
   let props: {
     children?: Snippet;
@@ -29,6 +31,10 @@
   ];
 
   let mobileOpen = $state(false);
+
+  onMount(() => {
+    loadPortal();
+  });
 
   afterNavigate(() => {
     mobileOpen = false;
@@ -78,7 +84,10 @@
       <div class="flex flex-col gap-4">
         <div class="flex flex-col gap-0.5">
           <Category>Your Account</Category>
-          <NavItem href="/" icon="user">Profile</NavItem>
+          {#if $portalEntries?.length}
+            <NavItem href="/" icon="layout-grid">Portal</NavItem>
+          {/if}
+          <NavItem href="/profile" icon="user">Profile</NavItem>
           <NavItem href="/security" icon="shield">Security</NavItem>
           <NavItem href="/applications" icon="apps">Applications</NavItem>
 

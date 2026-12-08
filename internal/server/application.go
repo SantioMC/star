@@ -45,6 +45,9 @@ func appRouter(router fiber.Router) {
 	router.Patch("/:application", middleware.RequireAuth, writeApplications, middleware.RequirePermission(permission.PermissionWriteApplications), updateApplication)
 	router.Delete("/:application", middleware.RequireAuth, deleteApplications, middleware.RequirePermission(permission.PermissionDeleteApplications), deleteApplication)
 
+	router.Put("/:application/icon", middleware.RequireAuth, writeApplications, middleware.RequirePermission(permission.PermissionWriteApplications), uploadApplicationIcon)
+	router.Delete("/:application/icon", middleware.RequireAuth, writeApplications, middleware.RequirePermission(permission.PermissionWriteApplications), deleteApplicationIcon)
+
 	router.Post("/:application/rotate", middleware.RequireAuth, writeApplications, middleware.RequirePermission(permission.PermissionWriteApplications), rotateApplicationSecret)
 
 	router.Get("/:application/scopes", middleware.RequireAuth, readApplications, middleware.RequirePermission(permission.PermissionReadApplications), getApplicationScopes)
@@ -60,7 +63,9 @@ func getApplications(ctx fiber.Ctx) error {
 	scopes := star.Database.GetAllApplicationScopes(ctx)
 	bindings := star.Database.GetAllApplicationRoleBindings(ctx)
 
-	return ctx.JSON(transformer.TransformApplications(applications, scopes, bindings))
+	icons := star.Database.GetPortalIconSummaries(ctx)
+
+	return ctx.JSON(transformer.TransformApplications(applications, scopes, bindings, icons))
 }
 
 func getApplication(ctx fiber.Ctx) error {
@@ -74,7 +79,9 @@ func getApplication(ctx fiber.Ctx) error {
 	scopes := star.Database.GetApplicationScopes(ctx, application.ID)
 	roles := star.Database.GetApplicationRoleIDs(ctx, application.ID)
 
-	return ctx.JSON(transformer.TransformApplication(*application, scopes, roles))
+	icons := star.Database.GetPortalIconSummaries(ctx, application.ID)
+
+	return ctx.JSON(transformer.TransformApplication(*application, scopes, roles, icons))
 }
 
 func rotateApplicationSecret(ctx fiber.Ctx) error {
@@ -192,8 +199,22 @@ func createApplication(ctx fiber.Ctx) error {
 		RedirectURIs:     pq.StringArray{},
 		DevelopmentMode:  false,
 		SigningAlgorithm: database.KeyAlgorithmES512,
+		PortalHidden:     request.PortalHidden,
+		Description:      strings.TrimSpace(request.Description),
+		OpenIn:           database.OpenInNewTab,
 		CreatedAt:        time.Now(),
 	}
+
+	if request.OpenIn != nil {
+		openIn, err := parseOpenIn(*request.OpenIn)
+		if err != nil {
+			return err
+		}
+
+		application.OpenIn = openIn
+	}
+
+	application.Folder = resolveFolder(ctx, star, request.Folder, application.ID)
 
 	var clientSecret *string
 	if kind == database.ApplicationKindConfidential {
@@ -204,6 +225,7 @@ func createApplication(ctx fiber.Ctx) error {
 		return err
 	}
 
+	refreshFavicon(ctx, star, application.ID, application.ApplicationURL, true)
 	audit.Log(ctx, audit.ApplicationCreate, onApplication(application))
 
 	return ctx.JSON(types.ApplicationSecretResponse{
@@ -378,6 +400,27 @@ func updateApplication(ctx fiber.Ctx) error {
 		application.RoleRestricted = *request.RoleRestricted
 	}
 
+	if request.PortalHidden != nil {
+		application.PortalHidden = *request.PortalHidden
+	}
+
+	if request.Description != nil {
+		application.Description = strings.TrimSpace(*request.Description)
+	}
+
+	if request.OpenIn != nil {
+		openIn, err := parseOpenIn(*request.OpenIn)
+		if err != nil {
+			return err
+		}
+
+		application.OpenIn = openIn
+	}
+
+	if request.Folder != nil {
+		application.Folder = resolveFolder(ctx, star, *request.Folder, application.ID)
+	}
+
 	options := []audit.Option{onApplication(application), audit.Changes(before, *application)}
 
 	if request.RoleRestricted != nil || request.Roles != nil {
@@ -396,6 +439,7 @@ func updateApplication(ctx fiber.Ctx) error {
 		return err
 	}
 
+	refreshFavicon(ctx, star, application.ID, application.ApplicationURL, before.ApplicationURL != application.ApplicationURL)
 	audit.Log(ctx, audit.ApplicationUpdate, options...)
 
 	return ctx.JSON(types.ApplicationSecretResponse{
@@ -414,6 +458,10 @@ func resolveApplicationRoles(
 		requested = star.Database.GetApplicationRoleIDs(ctx, application.ID)
 	}
 
+	return validateRestrictionRoles(ctx, star, requested, application.RoleRestricted, "an application")
+}
+
+func validateRestrictionRoles(ctx fiber.Ctx, star *state.StarServer, requested []string, restricted bool, subject string) ([]string, error) {
 	roles := slices.Compact(slices.Sorted(slices.Values(requested)))
 
 	for _, id := range roles {
@@ -423,12 +471,12 @@ func resolveApplicationRoles(
 		}
 
 		if role.IsDefault() {
-			return nil, fiber.NewError(400, "The default role applies to every user and can not restrict an application")
+			return nil, fiber.NewError(400, "The default role applies to every user and can not restrict "+subject)
 		}
 	}
 
-	if application.RoleRestricted && len(roles) == 0 {
-		return nil, fiber.NewError(400, "At least one role is required to restrict an application")
+	if restricted && len(roles) == 0 {
+		return nil, fiber.NewError(400, "At least one role is required to restrict "+subject)
 	}
 
 	return roles, nil

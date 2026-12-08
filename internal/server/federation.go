@@ -56,7 +56,7 @@ func redirectToProfile(ctx fiber.Ctx, star *state.StarServer, key string, value 
 	query := url.Values{}
 	query.Set(key, value)
 
-	return ctx.Redirect().To(star.Config.ServerURL + "/?" + query.Encode())
+	return ctx.Redirect().To(star.Config.ServerURL + "/profile?" + query.Encode())
 }
 
 func redirectProviderFailure(ctx fiber.Ctx, star *state.StarServer, loginState *types.ProviderLoginState, message string) error {

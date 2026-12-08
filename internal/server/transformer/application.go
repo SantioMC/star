@@ -7,6 +7,7 @@ import (
 
 type AdminApplication struct {
 	database.Application
+	PortalIcon
 	HasClientSecret bool                        `json:"has_client_secret"`
 	Scopes          []database.ApplicationScope `json:"scopes"`
 	Roles           []string                    `json:"roles"`
@@ -43,7 +44,12 @@ func builtinScopes(application database.Application) []openid.ScopeDefinition {
 	return openid.BuiltinScopes
 }
 
-func TransformApplication(application database.Application, scopes []database.ApplicationScope, roles []string) AdminApplication {
+func TransformApplication(
+	application database.Application,
+	scopes []database.ApplicationScope,
+	roles []string,
+	icons map[string]database.PortalIcon,
+) AdminApplication {
 	if scopes == nil {
 		scopes = []database.ApplicationScope{}
 	}
@@ -54,6 +60,7 @@ func TransformApplication(application database.Application, scopes []database.Ap
 
 	return AdminApplication{
 		Application:     application,
+		PortalIcon:      TransformPortalIcon(application.ID, icons),
 		HasClientSecret: application.ClientSecret != nil,
 		Scopes:          scopes,
 		Roles:           roles,
@@ -65,6 +72,7 @@ func TransformApplications(
 	applications []database.Application,
 	scopes []database.ApplicationScope,
 	bindings []database.ApplicationRoleBinding,
+	icons map[string]database.PortalIcon,
 ) []AdminApplication {
 	grouped := make(map[string][]database.ApplicationScope, len(applications))
 	for _, scope := range scopes {
@@ -78,7 +86,7 @@ func TransformApplications(
 
 	transformed := make([]AdminApplication, len(applications))
 	for idx, application := range applications {
-		transformed[idx] = TransformApplication(application, grouped[application.ID], roles[application.ID])
+		transformed[idx] = TransformApplication(application, grouped[application.ID], roles[application.ID], icons)
 	}
 
 	return transformed

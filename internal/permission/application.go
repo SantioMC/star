@@ -19,3 +19,8 @@ var PermissionWriteApplications = PermissionDefinition{
 	Name:        "application:write",
 	Description: "Allows modifying existing applications",
 }
+
+var PermissionViewPortal = PermissionDefinition{
+	Name:        "portal:view",
+	Description: "Allows opening the portal",
+}

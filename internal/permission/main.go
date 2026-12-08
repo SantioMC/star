@@ -11,6 +11,7 @@ var BuiltinPermissions = []PermissionDefinition{
 	PermissionReadEmails, PermissionAddEmails, PermissionDeleteEmails, PermissionUpdatePrimaryEmail,
 	PermissionManageConnections,
 	PermissionCreateApplications, PermissionDeleteApplications, PermissionReadApplications, PermissionWriteApplications,
+	PermissionViewPortal,
 	PermissionEnrollMFA, PermissionDeleteMFA,
 	PermissionDeleteSessions, PermissionExportSelf,
 	PermissionBypassNoLogin,

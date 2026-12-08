@@ -27,6 +27,7 @@ func seedApplication(ctx context.Context, star *state.StarServer) error {
 		RedirectURIs:     pq.StringArray{star.Config.ServerURL},
 		DevelopmentMode:  false,
 		SigningAlgorithm: database.KeyAlgorithmES512,
+		OpenIn:           database.OpenInNewTab,
 		CreatedAt:        time.Now(),
 	}
 

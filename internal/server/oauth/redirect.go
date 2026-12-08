@@ -44,20 +44,28 @@ func ValidateRedirectURI(value string) error {
 }
 
 func ValidateApplicationURL(value string) error {
+	return validateAbsoluteWebURL(value, "application URLs")
+}
+
+func ValidateShortcutURL(value string) error {
+	return validateAbsoluteWebURL(value, "shortcut URLs")
+}
+
+func validateAbsoluteWebURL(value string, label string) error {
 	if len(value) > 255 {
-		return errors.New("application URLs may not be longer than 255 characters")
+		return fmt.Errorf("%s may not be longer than 255 characters", label)
 	}
 
 	parsed, err := url.Parse(value)
 	if err != nil || (parsed.Scheme != "https" && parsed.Scheme != "http") {
-		return errors.New("application URLs must be absolute http or https URLs")
+		return fmt.Errorf("%s must be absolute http or https URLs", label)
 	}
 
 	if parsed.User != nil {
-		return errors.New("application URLs may not contain credentials")
+		return fmt.Errorf("%s may not contain credentials", label)
 	}
 
-	return validateWebURL(parsed, "application URLs")
+	return validateWebURL(parsed, label)
 }
 
 func validateWebURL(parsed *url.URL, label string) error {
