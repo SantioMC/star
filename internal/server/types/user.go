@@ -22,6 +22,10 @@ type LoginRequest struct {
 	Password string `json:"password" validate:"required"`
 }
 
+type LoginFlowRequest struct {
+	Flow string `json:"flow" validate:"required,max=64"`
+}
+
 type LoginFlowPasswordRequest struct {
 	Flow     string `json:"flow" validate:"required,max=64"`
 	Password string `json:"password" validate:"required"`

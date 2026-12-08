@@ -17,6 +17,17 @@ func PasswordResetURL(serverURL string, token string) string {
 	return serverURL + "/reset-password?" + values.Encode()
 }
 
+func DeletionConfirmURL(serverURL string, token string) string {
+	values := url.Values{}
+	values.Set("token", token)
+
+	return serverURL + "/delete-account?" + values.Encode()
+}
+
+func LoginURL(serverURL string) string {
+	return serverURL + "/login"
+}
+
 func InviteURL(serverURL string, code string) string {
 	return serverURL + "/invite/" + url.PathEscape(code)
 }

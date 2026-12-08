@@ -58,6 +58,8 @@ func Cleanup(state *state.StarServer) {
 	CleanupLoginFlows(ctx, state)
 	CleanupPasskeyChallenges(ctx, state)
 	CleanupPasswordResets(ctx, state)
+	CleanupDeletionRequests(ctx, state)
+	CleanupScheduledDeletions(ctx, state)
 	CleanupExpiredInvites(ctx, state)
 	CleanupSigningKeys(ctx, state)
 	CleanupTokenRevocations(ctx, state)

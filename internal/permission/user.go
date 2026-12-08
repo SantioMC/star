@@ -82,3 +82,9 @@ var PermissionExportSelf = PermissionDefinition{
 	Description: "Allows the user to export all of their personal data",
 	Default:     true,
 }
+
+var PermissionDeleteSelf = PermissionDefinition{
+	Name:        "user:delete",
+	Description: "Allows the user to delete their own account",
+	Default:     true,
+}

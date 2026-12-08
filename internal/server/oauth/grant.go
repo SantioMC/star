@@ -76,6 +76,8 @@ func redeemGrant(ctx fiber.Ctx, application *database.Application, grant *issued
 
 	if errors.Is(err, session.ErrUserSuspended) {
 		return writeTokenError(ctx, 400, Oauth2ErrorInvalidGrant, "The user this "+grant.label+" was issued for is suspended")
+	} else if errors.Is(err, session.ErrUserPendingDeletion) {
+		return writeTokenError(ctx, 400, Oauth2ErrorInvalidGrant, "The user this "+grant.label+" was issued for is scheduled for deletion")
 	} else if errors.Is(err, session.ErrUserUnderReview) {
 		return writeTokenError(ctx, 400, Oauth2ErrorInvalidGrant, "The user this "+grant.label+" was issued for is pending an administrator review")
 	} else if errors.Is(err, session.ErrServiceAccount) {

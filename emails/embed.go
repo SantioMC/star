@@ -27,6 +27,10 @@ var PasswordChanged = parse("password-changed.html")
 
 var Invite = parse("invite.html")
 
+var DeletionConfirm = parse("deletion-confirm.html")
+
+var DeletionScheduled = parse("deletion-scheduled.html")
+
 var Test = parse("test.html")
 
 type Branding struct {
@@ -70,6 +74,21 @@ type InviteData struct {
 	Inviter   string
 	InviteURL string
 	ExpiresAt string
+}
+
+type DeletionConfirmData struct {
+	Brand      Branding
+	Name       string
+	ConfirmURL string
+	IPAddress  string
+}
+
+type DeletionScheduledData struct {
+	Brand           Branding
+	Name            string
+	ScheduledFor    string
+	ByAdministrator bool
+	LoginURL        string
 }
 
 type TestData struct {

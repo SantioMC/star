@@ -247,6 +247,14 @@ func updateSettings(ctx fiber.Ctx) error {
 		settings.RequireAdminMFA = *request.RequireAdminMFA
 	}
 
+	if request.AllowAccountDeletion != nil {
+		settings.AllowAccountDeletion = *request.AllowAccountDeletion
+	}
+
+	if request.DeletionConfirmation != nil {
+		settings.DeletionConfirmation = *request.DeletionConfirmation
+	}
+
 	applyEmailSettings(settings, &request)
 	applyCaptchaSettings(settings, &request)
 

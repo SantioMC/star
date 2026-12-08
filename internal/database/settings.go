@@ -49,6 +49,8 @@ type Settings struct {
 	LockoutWindowMinutes   int                       `json:"lockout_window_minutes" db:"lockout_window_minutes"`
 	LockoutDurationMinutes int                       `json:"lockout_duration_minutes" db:"lockout_duration_minutes"`
 	RequireAdminMFA        bool                      `json:"require_admin_mfa" db:"require_admin_mfa"`
+	AllowAccountDeletion   bool                      `json:"allow_account_deletion" db:"allow_account_deletion"`
+	DeletionConfirmation   bool                      `json:"deletion_email_confirmation" db:"deletion_email_confirmation"`
 }
 
 func LockedDownSettings() *Settings {
@@ -71,6 +73,7 @@ func LockedDownSettings() *Settings {
 		LockoutWindowMinutes:   5,
 		LockoutDurationMinutes: 60,
 		RequireAdminMFA:        true,
+		DeletionConfirmation:   true,
 	}
 }
 
@@ -219,8 +222,9 @@ func (db *Database) UpdateSettings(ctx context.Context, settings *Settings) erro
 			smtp_port = $16, smtp_username = $17, smtp_password = $18, resend_api_key = $19,
 			captcha_provider = $20, turnstile_site_key = $21, turnstile_secret_key = $22,
 			lockout_threshold = $23, lockout_window_minutes = $24, lockout_duration_minutes = $25,
-			require_admin_mfa = $26, username_settings = $27
-		WHERE id::text = ANY($28)
+			require_admin_mfa = $26, username_settings = $27, allow_account_deletion = $28,
+			deletion_email_confirmation = $29
+		WHERE id::text = ANY($30)
 		`,
 		encrypted.AllowRegistration,
 		encrypted.AllowLogins,
@@ -249,6 +253,8 @@ func (db *Database) UpdateSettings(ctx context.Context, settings *Settings) erro
 		encrypted.LockoutDurationMinutes,
 		encrypted.RequireAdminMFA,
 		encrypted.UsernameSettings,
+		encrypted.AllowAccountDeletion,
+		encrypted.DeletionConfirmation,
 	)
 
 	if err != nil || updated > 0 {

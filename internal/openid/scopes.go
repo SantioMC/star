@@ -28,6 +28,7 @@ const (
 	ScopeUserAccountRead    = "star:user:account:read"
 	ScopeUserAccountWrite   = "star:user:account:write"
 	ScopeUserPasswordWrite  = "star:user:password:write"
+	ScopeUserDelete         = "star:user:delete"
 	ScopeUserEmailRead      = "star:user:email:read"
 	ScopeUserEmailWrite     = "star:user:email:write"
 	ScopeUserBirthdayRead   = "star:user:birthday:read"
@@ -149,6 +150,11 @@ var BuiltinScopes = []ScopeDefinition{
 	{
 		Name:        ScopeUserPasswordWrite,
 		Description: "Change or remove your account password",
+		Restricted:  true,
+	},
+	{
+		Name:        ScopeUserDelete,
+		Description: "Delete your account",
 		Restricted:  true,
 	},
 	{

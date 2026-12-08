@@ -34,6 +34,8 @@ type AdminSettings struct {
 	LockoutWindowMinutes   int                        `json:"lockout_window_minutes"`
 	LockoutDurationMinutes int                        `json:"lockout_duration_minutes"`
 	RequireAdminMFA        bool                       `json:"require_admin_mfa"`
+	AllowAccountDeletion   bool                       `json:"allow_account_deletion"`
+	DeletionConfirmation   bool                       `json:"deletion_email_confirmation"`
 }
 
 func TransformSettings(settings database.Settings) AdminSettings {
@@ -63,6 +65,8 @@ func TransformSettings(settings database.Settings) AdminSettings {
 		LockoutWindowMinutes:   settings.LockoutWindowMinutes,
 		LockoutDurationMinutes: settings.LockoutDurationMinutes,
 		RequireAdminMFA:        settings.RequireAdminMFA,
+		AllowAccountDeletion:   settings.AllowAccountDeletion,
+		DeletionConfirmation:   settings.DeletionConfirmation,
 	}
 }
 

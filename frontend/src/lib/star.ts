@@ -30,6 +30,7 @@ export type StarPermission =
   | "user:mfa:delete"
   | "user:session:delete"
   | "user:data:export"
+  | "user:delete"
   | "application:create"
   | "application:read"
   | "portal:view"
@@ -77,6 +78,7 @@ export type StarScope =
   | "star:user:read"
   | "star:user:write"
   | "star:user:password:write"
+  | "star:user:delete"
   | "star:user:email:read"
   | "star:user:email:write"
   | "star:user:birthday:read"
@@ -308,6 +310,15 @@ export const loginBirthday = async (flow: string, birthday: string) => {
     .catch(orError);
 };
 
+export const loginRestore = async (flow: string) => {
+  return credentialed
+    .post(`api/user/login/restore`, {
+      json: { flow },
+    })
+    .json<LoginResponse>()
+    .catch(orError);
+};
+
 export const getPasskeyLoginOptions = async (flow?: string) => {
   return api
     .post(`api/user/login/passkey/options`, {
@@ -511,6 +522,37 @@ export const completePasswordReset = async (
       json: { token, password },
     })
     .json<{ success: boolean }>()
+    .catch(orError);
+};
+
+export const getDeletionOptions = async () => {
+  return api.get(`api/user/me/deletion`).json<DeletionOptions>().catch(orError);
+};
+
+export const requestDeletion = async (username: string, password?: string) => {
+  return credentialed
+    .post(`api/user/me/deletion`, {
+      json: { username, password },
+    })
+    .json<DeletionResponse>()
+    .catch(orError);
+};
+
+export const verifyDeletionRequest = async (token: string) => {
+  return api
+    .post(`api/user/deletion/verify`, {
+      json: { token },
+    })
+    .json<DeletionResponse>()
+    .catch(orError);
+};
+
+export const confirmDeletionRequest = async (token: string) => {
+  return credentialed
+    .post(`api/user/deletion/confirm`, {
+      json: { token },
+    })
+    .json<DeletionResponse>()
     .catch(orError);
 };
 
@@ -950,6 +992,20 @@ export const unsuspendUser = async (user: string, reason: string) => {
     .post(`api/user/${encodeURIComponent(user)}/unsuspend`, {
       json: { reason },
     })
+    .json<AdminUser>()
+    .catch(orError);
+};
+
+export const scheduleUserDeletion = async (user: string) => {
+  return api
+    .post(`api/user/${encodeURIComponent(user)}/deletion`)
+    .json<AdminUser>()
+    .catch(orError);
+};
+
+export const cancelUserDeletion = async (user: string) => {
+  return api
+    .delete(`api/user/${encodeURIComponent(user)}/deletion`)
     .json<AdminUser>()
     .catch(orError);
 };
@@ -1709,6 +1765,8 @@ export interface ServerSettings {
   lockout_window_minutes: number;
   lockout_duration_minutes: number;
   require_admin_mfa: boolean;
+  allow_account_deletion: boolean;
+  deletion_email_confirmation: boolean;
 }
 
 export interface UpdateServerSettingsRequest {
@@ -1737,6 +1795,8 @@ export interface UpdateServerSettingsRequest {
   lockout_window_minutes?: number;
   lockout_duration_minutes?: number;
   require_admin_mfa?: boolean;
+  allow_account_deletion?: boolean;
+  deletion_email_confirmation?: boolean;
 }
 
 export interface TestEmailResponse {
@@ -1766,7 +1826,13 @@ export type UpdateBrandingRequest = Partial<
 };
 
 export type EmailTemplate =
-  "verification" | "password-reset" | "password-changed" | "invite" | "test";
+  | "verification"
+  | "password-reset"
+  | "password-changed"
+  | "invite"
+  | "deletion-confirm"
+  | "deletion-scheduled"
+  | "test";
 
 export interface EmailPreviewRequest {
   template: EmailTemplate;
@@ -1809,11 +1875,18 @@ export interface LoginBirthdayResponse {
   flow: string;
 }
 
+export interface LoginRestoreResponse {
+  next: "restore";
+  flow: string;
+  scheduled_for: string;
+}
+
 export type LoginResponse =
   | LoginSuccessResponse
   | LoginMfaResponse
   | LoginPasswordChangeResponse
-  | LoginBirthdayResponse;
+  | LoginBirthdayResponse
+  | LoginRestoreResponse;
 
 export interface MfaFactorsResponse {
   factors: MFAMethod[];
@@ -2030,6 +2103,7 @@ export interface AdminUser {
   lockout: Lockout | null;
   suspension: UserSuspension | null;
   invite: UserInvite | null;
+  deletion: UserDeletion | null;
   has_password: boolean;
   password_algorithm: PasswordAlgorithm | null;
   password_change_required: boolean;
@@ -2061,6 +2135,27 @@ export interface UserSuspension {
   lifted_by: string | null;
   lifted_by_name: string | null;
   lift_reason: string | null;
+}
+
+export interface UserDeletion {
+  id: string;
+  user_id: string;
+  requested_by: string | null;
+  requested_by_name: string | null;
+  scheduled_for: string;
+  created_at: string;
+}
+
+export interface DeletionOptions {
+  allowed: boolean;
+  requires_password: boolean;
+  confirmation_email: string | null;
+}
+
+export interface DeletionResponse {
+  username?: string;
+  confirmation_email?: string;
+  scheduled_for?: string;
 }
 
 export interface SuspensionPage {
@@ -2333,6 +2428,7 @@ export type RevocationReason =
   | "password_change_required"
   | "user_deleted"
   | "user_suspended"
+  | "user_deletion_scheduled"
   | "user_type_changed"
   | "application_deleted"
   | "application_access_changed"

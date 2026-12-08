@@ -34,7 +34,7 @@ func RefreshSession(
 		return nil, err
 	}
 
-	if err := rejectSuspended(ctx, server, current.UserID); err != nil {
+	if err := rejectRestricted(ctx, server, current.UserID); err != nil {
 		return nil, err
 	}
 

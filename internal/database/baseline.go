@@ -119,6 +119,7 @@ var sealedTables = []sealedTable{
 	tableOf[Totp](),
 	tableOf[Passkey](),
 	tableOf[UserSuspension](),
+	tableOf[UserDeletion](),
 	tableOf[User](),
 	tableOf[UserEmail](),
 	tableOf[Account](),
@@ -133,6 +134,7 @@ var sealedTables = []sealedTable{
 	tableOf[AuthorizationCode](),
 	tableOf[DeviceAuthorization](),
 	tableOf[PasswordReset](),
+	tableOf[DeletionRequest](),
 	tableOf[UserInvite](),
 	tableOf[LoginFlow](),
 	tableOf[PasskeyChallenge](),
@@ -721,7 +723,7 @@ func (db *Database) purgeCompromisedCredentials(ctx context.Context) error {
 		return err
 	}
 
-	tables := []string{"sessions", "authorization_codes", "device_authorizations", "password_resets", "login_flows", "passkey_challenges"}
+	tables := []string{"sessions", "authorization_codes", "device_authorizations", "password_resets", "deletion_requests", "login_flows", "passkey_challenges"}
 	for _, table := range tables {
 		if _, err := db.DB().ExecContext(ctx, `DELETE FROM `+table); err != nil {
 			return err

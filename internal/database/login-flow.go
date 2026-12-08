@@ -30,6 +30,7 @@ const (
 	StageBirthday LoginFlowStage = "birthday"
 	// Set when the user has signed in through an external provider and is waiting for the frontend to claim the flow
 	StageProvider LoginFlowStage = "provider"
+	StageRestore  LoginFlowStage = "restore"
 )
 
 type LoginFlow struct {

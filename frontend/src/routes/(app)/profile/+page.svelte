@@ -9,6 +9,7 @@
     import BirthdayField from "@/components/birthday-field.svelte";
     import Card from "@/components/card.svelte";
     import ConnectionsCard from "../components/connections-card.svelte";
+    import DeleteAccountCard from "../components/delete-account-card.svelte";
     import Input from "@/components/input.svelte";
     import Button from "@/components/button.svelte";
     import Icon from "@/components/icon.svelte";
@@ -387,6 +388,8 @@
             </tbody>
         </table>
     </Card>
+
+    <DeleteAccountCard />
 
     <Modal bind:this={addEmailModal} button>
         <form class="flex flex-col gap-6" onsubmit={addEmail}>

@@ -31,6 +31,7 @@ const (
 	RevocationReasonPasswordChangeRequired RevocationReason = "password_change_required"
 	RevocationReasonUserDeleted            RevocationReason = "user_deleted"
 	RevocationReasonUserSuspended          RevocationReason = "user_suspended"
+	RevocationReasonUserDeletionScheduled  RevocationReason = "user_deletion_scheduled"
 	RevocationReasonUserTypeChanged        RevocationReason = "user_type_changed"
 	RevocationReasonAppDeleted             RevocationReason = "application_deleted"
 	RevocationReasonAppAccessChanged       RevocationReason = "application_access_changed"

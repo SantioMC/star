@@ -17,11 +17,11 @@ func CheckImpersonation(ctx fiber.Ctx, server *state.StarServer, impersonatorID 
 		return err
 	}
 
-	if err := rejectSuspended(ctx, server, impersonatorID); err != nil {
+	if err := rejectRestricted(ctx, server, impersonatorID); err != nil {
 		return err
 	}
 
-	if err := rejectSuspended(ctx, server, userID); err != nil {
+	if err := rejectRestricted(ctx, server, userID); err != nil {
 		return err
 	}
 

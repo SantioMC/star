@@ -101,6 +101,8 @@ func refreshTokenGrant(ctx fiber.Ctx, form url.Values, application *database.App
 		return writeTokenError(ctx, 400, Oauth2ErrorInvalidGrant, "Unknown or expired refresh token")
 	} else if errors.Is(err, session.ErrUserSuspended) {
 		return writeTokenError(ctx, 400, Oauth2ErrorInvalidGrant, "The user this refresh token was issued for is suspended")
+	} else if errors.Is(err, session.ErrUserPendingDeletion) {
+		return writeTokenError(ctx, 400, Oauth2ErrorInvalidGrant, "The user this refresh token was issued for is scheduled for deletion")
 	} else if errors.Is(err, session.ErrUserUnderReview) {
 		return writeTokenError(ctx, 400, Oauth2ErrorInvalidGrant, "The user this refresh token was issued for is pending an administrator review")
 	} else if errors.Is(err, session.ErrServiceAccount) {

@@ -14,7 +14,7 @@ type UpdateBrandingRequest struct {
 }
 
 type EmailPreviewRequest struct {
-	Template   string                `json:"template" validate:"required,oneof=verification password-reset password-changed invite test"`
+	Template   string                `json:"template" validate:"required,oneof=verification password-reset password-changed invite deletion-confirm deletion-scheduled test"`
 	RemoveLogo bool                  `json:"remove_logo"`
 	Branding   UpdateBrandingRequest `json:"branding"`
 }

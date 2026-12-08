@@ -49,6 +49,9 @@ export function formatTime(time: number | Date): string {
   return parts.map((p) => p.value).join("");
 }
 
+export const scheduledDeletionNote = (scheduledFor: string): string =>
+  `Your account is scheduled for deletion on ${formatTime(new Date(scheduledFor))}, log in before then to restore it`;
+
 export const downloadFile = (blob: Blob, filename: string) => {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");

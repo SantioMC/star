@@ -17,6 +17,7 @@
         "/verify",
         "/forgot-password",
         "/reset-password",
+        "/delete-account",
         "/oauth/authorize",
         "/device",
     ];

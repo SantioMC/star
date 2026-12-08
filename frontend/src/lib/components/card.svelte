@@ -28,7 +28,7 @@
     )}
 >
     {#if title}
-        <div class="flex flex-row items-start justify-between gap-4">
+        <div class="flex flex-row items-center justify-between gap-4">
             <div class="min-w-0">
                 <h2
                     class="flex flex-row items-center gap-2 text-sm font-semibold"

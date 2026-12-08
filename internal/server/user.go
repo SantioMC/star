@@ -20,6 +20,7 @@ import (
 	"github.com/tubblelive/star/internal/server/request"
 	"github.com/tubblelive/star/internal/server/transformer"
 	"github.com/tubblelive/star/internal/server/types"
+	"github.com/tubblelive/star/internal/state"
 	"github.com/tubblelive/star/internal/username"
 )
 
@@ -60,6 +61,10 @@ func userRouter(router fiber.Router) {
 	router.Patch("/me", middleware.RequireAuth, middleware.RequireScope(openid.ScopeUserWrite), middleware.RequirePermission(permission.PermissionModifySelf), patchUser)
 
 	router.Get("/me/export", middleware.RequireAuth, middleware.RequireScope(openid.ScopeUserRead), middleware.RequirePermission(permission.PermissionExportSelf), exportSelf)
+	router.Get("/me/deletion", middleware.RequireAuth, middleware.RequireScope(openid.ScopeUserRead), getDeletionOptions)
+	router.Post("/me/deletion", middleware.RateLimit(5), middleware.RequireAuth, middleware.RequireScope(openid.ScopeUserDelete), middleware.RequirePermission(permission.PermissionDeleteSelf), requestDeletion)
+	router.Post("/deletion/verify", middleware.RateLimit(10), verifyDeletionRequest)
+	router.Post("/deletion/confirm", middleware.RateLimit(10), confirmDeletionRequest)
 	router.Get("/:user/export", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersRead), middleware.RequirePermission(permission.PermissionAdminExportUsers), adminExportUser)
 
 	router.Get("/:user", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersRead), middleware.RequirePermission(permission.PermissionAdminReadUsers), adminGetUser)
@@ -81,6 +86,8 @@ func userRouter(router fiber.Router) {
 	router.Get("/:user/suspensions", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersRead), middleware.RequirePermission(permission.PermissionAdminReadUsers), adminGetUserSuspensions)
 	router.Post("/:user/suspend", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersWrite), middleware.RequirePermission(permission.PermissionAdminSuspendUsers), adminSuspendUser)
 	router.Post("/:user/unsuspend", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersWrite), middleware.RequirePermission(permission.PermissionAdminSuspendUsers), adminUnsuspendUser)
+	router.Post("/:user/deletion", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersDelete), middleware.RequirePermission(permission.PermissionAdminDeleteUsers), adminScheduleDeletion)
+	router.Delete("/:user/deletion", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersDelete), middleware.RequirePermission(permission.PermissionAdminDeleteUsers), adminCancelDeletion)
 	router.Post("/:user/invite", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersWrite), middleware.RequirePermission(permission.PermissionAdminInviteUsers), regenerateInvite)
 	router.Post("/:user/invite/email", middleware.RateLimit(10), middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersWrite), middleware.RequirePermission(permission.PermissionAdminInviteUsers), emailInvite)
 }
@@ -119,9 +126,14 @@ func populateUser(ctx fiber.Ctx, user *database.User) transformer.AdminUser {
 		slog.Error("failed to get user invite", "user", user.ID, "err", err)
 	}
 
+	deletion, err := star.Database.GetUserDeletion(ctx, user.ID)
+	if err != nil {
+		slog.Error("failed to get user deletion", "user", user.ID, "err", err)
+	}
+
 	account := star.Database.GetInternalAccountByUserID(ctx, user.ID)
 
-	return transformer.TransformAdminUser(user, email, transformed, attempts, account, suspension, invite, reach)
+	return transformer.TransformAdminUser(user, email, transformed, attempts, account, suspension, invite, deletion, reach)
 }
 
 func requireManagement(ctx fiber.Ctx, user *database.User) error {
@@ -432,17 +444,8 @@ func changePassword(ctx fiber.Ctx) error {
 	hasher := star.PasswordHasher()
 	account := star.Database.GetInternalAccountByUserID(ctx, user.ID)
 
-	if account != nil && account.Password != nil {
-		if data.OldPassword == nil {
-			return fiber.NewError(401, "The old password was not specified")
-		}
-
-		success, err := hasher.Verify(ctx, *data.OldPassword, *account.Password)
-		if err != nil {
-			return err
-		} else if !success {
-			return fiber.NewError(401, "The old password is incorrect")
-		}
+	if err := verifyCurrentPassword(ctx, star, account, data.OldPassword); err != nil {
+		return err
 	}
 
 	sanitized, err := password.ValidatePassword(data.NewPassword, star.Settings.Load().GetPasswordSettings())
@@ -503,6 +506,25 @@ func changePassword(ctx fiber.Ctx) error {
 	return ctx.JSON(fiber.Map{
 		"success": true,
 	})
+}
+
+func verifyCurrentPassword(ctx fiber.Ctx, star *state.StarServer, account *database.Account, current *string) error {
+	if account == nil || account.Password == nil {
+		return nil
+	}
+
+	if current == nil {
+		return fiber.NewError(401, "Your current password is required")
+	}
+
+	success, err := star.PasswordHasher().Verify(ctx, *current, *account.Password)
+	if err != nil {
+		return err
+	} else if !success {
+		return fiber.NewError(401, "Your current password is incorrect")
+	}
+
+	return nil
 }
 
 func deletePassword(ctx fiber.Ctx) error {

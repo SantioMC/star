@@ -207,6 +207,9 @@
               {#if user.suspension}
                 <Badge tone="danger" class="ml-1">suspended</Badge>
               {/if}
+              {#if user.deletion}
+                <Badge tone="danger" class="ml-1">pending deletion</Badge>
+              {/if}
             </div>
           </td>
           <td class="px-3 max-sm:hidden">

@@ -207,15 +207,20 @@ func (db *Database) DeleteUser(ctx context.Context, id string) error {
 
 	defer tx.Rollback()
 
-	if err := db.revokeUser(ctx, tx, id, RevocationReasonUserDeleted); err != nil {
-		return err
-	}
-
-	if _, err := tx.ExecContext(ctx, `DELETE FROM users WHERE id = $1`, id); err != nil {
+	if err := db.deleteUser(ctx, tx, id); err != nil {
 		return err
 	}
 
 	return tx.Commit()
+}
+
+func (db *Database) deleteUser(ctx context.Context, tx *sqlx.Tx, id string) error {
+	if err := db.revokeUser(ctx, tx, id, RevocationReasonUserDeleted); err != nil {
+		return err
+	}
+
+	_, err := tx.ExecContext(ctx, `DELETE FROM users WHERE id = $1`, id)
+	return err
 }
 
 func (db *Database) UpdateUser(ctx context.Context, user *User) error {

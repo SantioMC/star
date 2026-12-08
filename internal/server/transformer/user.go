@@ -81,6 +81,7 @@ type AdminUser struct {
 	Lockout                *Lockout                 `json:"lockout"`
 	Suspension             *database.UserSuspension `json:"suspension"`
 	Invite                 *database.UserInvite     `json:"invite"`
+	Deletion               *database.UserDeletion   `json:"deletion"`
 	HasPassword            bool                     `json:"has_password"`
 	PasswordAlgorithm      *password.Algorithm      `json:"password_algorithm"`
 	PasswordChangeRequired bool                     `json:"password_change_required"`
@@ -116,6 +117,7 @@ func TransformAdminUser(
 	account *database.Account,
 	suspension *database.UserSuspension,
 	invite *database.UserInvite,
+	deletion *database.UserDeletion,
 	reach int,
 ) AdminUser {
 	var primaryEmail *string
@@ -148,6 +150,7 @@ func TransformAdminUser(
 		Lockout:                TransformLockout(attempts),
 		Suspension:             suspension,
 		Invite:                 invite,
+		Deletion:               deletion,
 		HasPassword:            passwordAlgorithm != nil,
 		PasswordAlgorithm:      passwordAlgorithm,
 		PasswordChangeRequired: account != nil && account.PasswordChangeRequired,

@@ -24,13 +24,15 @@
     import CredentialsStep from "./components/credentials-step.svelte";
     import MfaStep from "./components/mfa-step.svelte";
     import PasswordChangeStep from "./components/password-change-step.svelte";
+    import RestoreStep from "./components/restore-step.svelte";
 
     type Step =
         | { kind: "credentials" }
         | { kind: "captcha" }
         | { kind: "mfa"; flow: string; factors: star.MFAMethod[] }
         | { kind: "password-change"; flow: string }
-        | { kind: "birthday"; flow: string };
+        | { kind: "birthday"; flow: string }
+        | { kind: "restore"; flow: string; scheduledFor: string };
 
     const intent = getLoginIntent();
     const knownUsername = $user?.username;
@@ -76,6 +78,12 @@
                     title: "Enter your birthday",
                     description:
                         "We need your birthday before you can continue",
+                };
+            case "restore":
+                return {
+                    title: "Restore your account",
+                    description:
+                        "Your account is scheduled for deletion",
                 };
         }
 
@@ -175,6 +183,14 @@
             case "birthday":
                 error = "";
                 step = { kind: "birthday", flow: response.flow };
+                return;
+            case "restore":
+                error = "";
+                step = {
+                    kind: "restore",
+                    flow: response.flow,
+                    scheduledFor: response.scheduled_for,
+                };
                 return;
             default:
                 return restart(
@@ -295,6 +311,13 @@
             flow={step.flow}
             onstage={handleStage}
             onrejected={restart}
+            oncancel={() => restart()}
+        />
+    {:else if step.kind === "restore"}
+        <RestoreStep
+            flow={step.flow}
+            scheduledFor={step.scheduledFor}
+            onstage={handleStage}
             oncancel={() => restart()}
         />
     {/if}

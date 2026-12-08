@@ -37,6 +37,20 @@ func Sample(name string, brand Branding, serverURL string) (*template.Template, 
 			InviteURL: InviteURL(serverURL, "preview"),
 			ExpiresAt: FormatTime(time.Now().Add(time.Hour * 72)),
 		}, true
+	case "deletion-confirm":
+		return DeletionConfirm, DeletionConfirmData{
+			Brand:      brand,
+			Name:       "jane",
+			ConfirmURL: DeletionConfirmURL(serverURL, "preview"),
+			IPAddress:  "203.0.113.42",
+		}, true
+	case "deletion-scheduled":
+		return DeletionScheduled, DeletionScheduledData{
+			Brand:        brand,
+			Name:         "jane",
+			ScheduledFor: FormatTime(time.Now().Add(time.Hour * 24 * 7)),
+			LoginURL:     LoginURL(serverURL),
+		}, true
 	case "test":
 		return Test, TestData{
 			Brand:       brand,

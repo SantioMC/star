@@ -29,6 +29,7 @@ func loginRouter(router fiber.Router) {
 	router.Post("/backup", middleware.RateLimit(10), loginFlowBackupCode)
 	router.Post("/password", middleware.RateLimit(10), loginFlowPassword)
 	router.Post("/birthday", middleware.RateLimit(10), loginFlowBirthday)
+	router.Post("/restore", middleware.RateLimit(10), loginFlowRestore)
 	router.Post("/passkey/options", middleware.RateLimit(10), passkeyLoginOptions)
 	router.Post("/passkey", middleware.RateLimit(10), loginPasskey)
 
@@ -332,6 +333,37 @@ func loginFlowBirthday(ctx fiber.Ctx) error {
 	return ctx.JSON(stage)
 }
 
+func loginFlowRestore(ctx fiber.Ctx) error {
+	star := common.GetState(ctx)
+
+	var request types.LoginFlowRequest
+	if err := ctx.Bind().Body(&request); err != nil {
+		return err
+	}
+
+	loginFlow, err := pendingFlow(ctx, star, request.Flow, database.StageRestore)
+	if err != nil {
+		return err
+	}
+
+	restored, err := star.Database.CompleteDeletionRestore(ctx, loginFlow)
+	if err != nil {
+		return err
+	} else if !restored {
+		return login.ErrLoginFlowExpired
+	}
+
+	slog.Info("account deletion cancelled by signing in", "user", loginFlow.UserID)
+	audit.Log(ctx, audit.UserDeletionCancel, audit.ByID(loginFlow.UserID), audit.With("reason", "signed_in"))
+
+	stage, err := completeUserLogin(ctx, star, loginFlow.UserID, loginFlow.AccountID, "restore")
+	if err != nil {
+		return err
+	}
+
+	return ctx.JSON(stage)
+}
+
 func pendingFlow(ctx fiber.Ctx, star *state.StarServer, token string, stage database.LoginFlowStage) (*database.LoginFlow, error) {
 	loginFlow := star.Database.GetLoginStageByToken(ctx, token)
 	if loginFlow == nil || loginFlow.Stage == database.StageCompleted {
@@ -465,6 +497,13 @@ func finishLogin(ctx fiber.Ctx, star *state.StarServer, user *database.User, acc
 	// User has completed every factor, let's run some last verifications
 	if err := login.Preverify(ctx, star, user, account); err != nil {
 		return nil, err
+	}
+
+	deletion, err := star.Database.GetUserDeletion(ctx, user.ID)
+	if err != nil {
+		return nil, err
+	} else if deletion != nil {
+		return login.CreateRequireRestoreStage(ctx, star, user, account, deletion)
 	}
 
 	ageCheck := star.Settings.Load().GetAgePolicy().Check(user.Birthday)

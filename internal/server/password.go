@@ -106,8 +106,8 @@ func notifyPasswordChanged(ctx fiber.Ctx, star *state.StarServer, userID string,
 		return
 	}
 
-	primary := star.Database.GetPrimaryEmail(ctx, userID)
-	if primary == nil || !primary.Verified {
+	primary := verifiedPrimaryEmail(ctx, star, userID)
+	if primary == nil {
 		return
 	}
 
@@ -124,6 +124,15 @@ func notifyPasswordChanged(ctx fiber.Ctx, star *state.StarServer, userID string,
 			slog.Warn("failed to send password changed email", "err", err, "email", primary.Email)
 		}
 	}()
+}
+
+func verifiedPrimaryEmail(ctx fiber.Ctx, star *state.StarServer, userID string) *database.UserEmail {
+	primary := star.Database.GetPrimaryEmail(ctx, userID)
+	if primary == nil || !primary.Verified {
+		return nil
+	}
+
+	return primary
 }
 
 func pendingPasswordReset(ctx fiber.Ctx, star *state.StarServer, token string) (*database.PasswordReset, error) {

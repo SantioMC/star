@@ -18,6 +18,7 @@ var ErrUserNotFound = errors.New("user must be specified in session options")
 var ErrUserSuspended = fiber.NewError(403, "This account has been suspended by the platform")
 var ErrServiceAccount = fiber.NewError(403, "Service accounts can not sign in")
 var ErrUserUnderReview = fiber.NewError(403, "This account has been automatically flagged as under review")
+var ErrUserPendingDeletion = fiber.NewError(403, "This account is scheduled for deletion, sign in again to restore it")
 
 func rejectService(ctx fiber.Ctx, server *state.StarServer, userID string) error {
 	user := server.Database.GetUserByID(ctx, userID)
@@ -32,7 +33,7 @@ func rejectService(ctx fiber.Ctx, server *state.StarServer, userID string) error
 	return nil
 }
 
-func rejectSuspended(ctx fiber.Ctx, server *state.StarServer, userID string) error {
+func rejectRestricted(ctx fiber.Ctx, server *state.StarServer, userID string) error {
 	if err := server.Database.CheckUserIntegrity(ctx, userID); errors.Is(err, tampering.ErrTampered) {
 		return ErrUserUnderReview
 	} else if err != nil {
@@ -44,6 +45,13 @@ func rejectSuspended(ctx fiber.Ctx, server *state.StarServer, userID string) err
 		return err
 	} else if suspension != nil {
 		return ErrUserSuspended
+	}
+
+	deletion, err := server.Database.GetUserDeletion(ctx, userID)
+	if err != nil {
+		return err
+	} else if deletion != nil {
+		return ErrUserPendingDeletion
 	}
 
 	return nil
@@ -80,7 +88,7 @@ func CreateSession(
 		return nil, err
 	}
 
-	if err := rejectSuspended(ctx, server, options.User.ID); err != nil {
+	if err := rejectRestricted(ctx, server, options.User.ID); err != nil {
 		return nil, err
 	}
 
@@ -140,36 +148,35 @@ func buildSession(
 	ctx fiber.Ctx,
 	server *state.StarServer,
 	familyID string,
-	userId string,
-	impersonatorId *string,
-	accountId *string,
-	applicationId string,
+	userID string,
+	impersonatorID *string,
+	accountID *string,
+	applicationID string,
 	scopes pq.StringArray,
 	duration time.Duration,
 	authenticatedAt time.Time,
 ) *database.Session {
 	address := server.ClientIP(ctx)
 	userAgent := ctx.Get(fiber.HeaderUserAgent)
-
 	location := Locate(ctx, server, address)
 
-	if impersonatorId != nil {
+	if impersonatorID != nil {
 		duration = min(duration, time.Until(authenticatedAt.Add(time.Hour)))
 	}
 
 	return &database.Session{
 		ID:              database.CreateID(database.SessionKey),
 		FamilyID:        familyID,
-		UserID:          userId,
-		ImpersonatorID:  impersonatorId,
-		AccountID:       accountId,
+		UserID:          userID,
+		ImpersonatorID:  impersonatorID,
+		AccountID:       accountID,
 		Address:         address,
 		UserAgent:       userAgent,
 		Geolocation:     location,
 		Device:          string(useragent.GetDevice(userAgent)),
 		Token:           CreateSessionToken(),
 		Scopes:          scopes,
-		ApplicationID:   applicationId,
+		ApplicationID:   applicationID,
 		Status:          database.SessionStateActive,
 		AuthenticatedAt: authenticatedAt,
 		CreatedAt:       time.Now(),

@@ -47,6 +47,8 @@
     let savingPassword = $state(false);
 
     let deleteUserModal = $state<ConfirmModal>();
+    let scheduleDeletionModal = $state<ConfirmModal>();
+    let cancelDeletionModal = $state<ConfirmModal>();
     let signOutModal = $state<ConfirmModal>();
     let revokeTokensModal = $state<ConfirmModal>();
     let requirePasswordChangeModal = $state<ConfirmModal>();
@@ -119,6 +121,10 @@
 
         if (user.suspension) {
             items.push({ label: "suspended", tone: "danger" });
+        }
+
+        if (user.deletion) {
+            items.push({ label: "pending deletion", tone: "danger" });
         }
 
         if (user.password_change_required) {
@@ -236,6 +242,23 @@
             });
         }
 
+        if (canDelete && manageable && user?.deletion) {
+            items.push({
+                label: "Cancel deletion",
+                icon: "restore",
+                group: "moderation",
+                onclick: () => cancelDeletionModal?.open(),
+            });
+        } else if (canDelete && manageable && user?.id !== $currentUser?.id) {
+            items.push({
+                label: "Schedule deletion",
+                icon: "calendar-x",
+                danger: true,
+                group: "moderation",
+                onclick: () => scheduleDeletionModal?.open(),
+            });
+        }
+
         if (canDelete && manageable) {
             items.push({
                 label: "Delete user",
@@ -348,6 +371,32 @@
         toast.success(`Revoked ${user.username}'s access tokens`);
     };
 
+    const scheduleDeletion = async () => {
+        if (!user) return;
+
+        const result = await star.scheduleUserDeletion(user.id);
+        if ("error" in result) {
+            toast.error(result.message);
+            return false;
+        }
+
+        context.current = result;
+        toast.success(`Scheduled ${user.username} for deletion`);
+    };
+
+    const cancelDeletion = async () => {
+        if (!user) return;
+
+        const result = await star.cancelUserDeletion(user.id);
+        if ("error" in result) {
+            toast.error(result.message);
+            return false;
+        }
+
+        context.current = result;
+        toast.success(`Cancelled the deletion of ${user.username}`);
+    };
+
     const deleteUser = async () => {
         if (!user) return;
 
@@ -422,6 +471,33 @@
                         onclick={() => unsuspendModal?.open()}
                     >
                         Unsuspend
+                    </Button>
+                {/if}
+            {/snippet}
+        </Notice>
+    {/if}
+
+    {#if user.deletion}
+        {@const deletion = user.deletion}
+        {@const requester =
+            deletion.requested_by === user.id
+                ? "the user"
+                : (deletion.requested_by_name ?? "a deleted user")}
+        <Notice
+            tone="danger"
+            icon="calendar-x"
+            title={`Scheduled for deletion by ${requester}, deleted ${formatTime(new Date(deletion.scheduled_for))}.`}
+        >
+            This user has been signed out everywhere. Logging in again cancels
+            the deletion and restores their account.
+
+            {#snippet actions()}
+                {#if canDelete && manageable}
+                    <Button
+                        variant="secondary"
+                        onclick={() => cancelDeletionModal?.open()}
+                    >
+                        Cancel deletion
                     </Button>
                 {/if}
             {/snippet}
@@ -585,6 +661,28 @@
         <span class="text-foreground">{user.username}</span> stops validating
         within a few seconds. Their sessions stay signed in and receive new
         tokens with their current roles on the next refresh.
+    </ConfirmModal>
+
+    <ConfirmModal
+        bind:this={scheduleDeletionModal}
+        title="Schedule deletion"
+        confirmLabel="Schedule deletion"
+        onconfirm={scheduleDeletion}
+    >
+        <span class="text-foreground">{user.username}</span> will be signed out
+        everywhere and permanently deleted after 7 days. They can cancel it by
+        logging in again before then.
+    </ConfirmModal>
+
+    <ConfirmModal
+        bind:this={cancelDeletionModal}
+        title="Cancel deletion"
+        confirmLabel="Cancel deletion"
+        variant="primary"
+        onconfirm={cancelDeletion}
+    >
+        <span class="text-foreground">{user.username}</span> will no longer be
+        deleted and can log in again.
     </ConfirmModal>
 
     <ConfirmModal

@@ -28,6 +28,10 @@
     String(settings.current!.lockout_duration_minutes),
   );
   let requireAdminMfa = $state(settings.current!.require_admin_mfa);
+  let allowAccountDeletion = $state(settings.current!.allow_account_deletion);
+  let deletionConfirmation = $state(
+    settings.current!.deletion_email_confirmation,
+  );
 
   const effectiveMinimumAge = $derived(trackBirthdays ? Number(minimumAge) : 0);
 
@@ -40,6 +44,8 @@
       Number(lockoutWindow) !== settings.current!.lockout_window_minutes ||
       Number(lockoutDuration) !== settings.current!.lockout_duration_minutes ||
       requireAdminMfa !== settings.current!.require_admin_mfa ||
+      allowAccountDeletion !== settings.current!.allow_account_deletion ||
+      deletionConfirmation !== settings.current!.deletion_email_confirmation ||
       captchaProvider !== settings.current!.captcha_provider ||
       turnstileSiteKey.trim() !== settings.current!.turnstile_site_key ||
       turnstileSecretKey.trim() !== "",
@@ -94,6 +100,8 @@
       lockout_window_minutes: Number(lockoutWindow),
       lockout_duration_minutes: Number(lockoutDuration),
       require_admin_mfa: requireAdminMfa,
+      allow_account_deletion: allowAccountDeletion,
+      deletion_email_confirmation: deletionConfirmation,
       ...captchaChanges,
     });
 
@@ -112,6 +120,8 @@
     lockoutWindow = String(settings.current!.lockout_window_minutes);
     lockoutDuration = String(settings.current!.lockout_duration_minutes);
     requireAdminMfa = settings.current!.require_admin_mfa;
+    allowAccountDeletion = settings.current!.allow_account_deletion;
+    deletionConfirmation = settings.current!.deletion_email_confirmation;
     captchaProvider = settings.current!.captcha_provider;
     turnstileSiteKey = settings.current!.turnstile_site_key;
     turnstileSecretKey = "";
@@ -151,6 +161,42 @@
         Make sure your own account has the
         <span class="font-mono">user:login:bypass</span>
         permission before signing out.
+      </Notice>
+    {/if}
+  </Card>
+
+  <Card
+    title="Account Deletion"
+    icon="user-x"
+    description="Let users delete their own accounts. Deleted accounts are kept for 7 days and restored if the user logs in again."
+    class="flex flex-col gap-4"
+  >
+    <div class="flex flex-col gap-2">
+      <CheckboxCard
+        bind:checked={allowAccountDeletion}
+        title="Allow users to delete their account"
+      >
+        Shows a delete option on the profile page for accounts holding the
+        <span class="font-mono text-foreground/80">user:delete</span>
+        permission. Administrators can schedule deletions either way.
+      </CheckboxCard>
+
+      {#if allowAccountDeletion}
+        <CheckboxCard
+          bind:checked={deletionConfirmation}
+          title="Require email confirmation"
+        >
+          Sends a confirmation link to the user's verified primary email before
+          the account is scheduled for deletion. Accounts without a verified
+          email skip this step.
+        </CheckboxCard>
+      {/if}
+    </div>
+
+    {#if allowAccountDeletion && deletionConfirmation && settings.current!.email_provider === "disabled"}
+      <Notice icon="alert-triangle" title="Email is not configured.">
+        Confirmation links can't be sent, so every deletion is scheduled right
+        away until an email provider is set up.
       </Notice>
     {/if}
   </Card>

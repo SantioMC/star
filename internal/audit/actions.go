@@ -68,6 +68,10 @@ const (
 	UserSuspend      Action = "user.suspend"
 	UserUnsuspend    Action = "user.unsuspend"
 
+	UserDeletionRequest  Action = "user.deletion_request"
+	UserDeletionSchedule Action = "user.deletion_schedule"
+	UserDeletionCancel   Action = "user.deletion_cancel"
+
 	UserCreate       Action = "user.create"
 	UserImport       Action = "user.import"
 	UserImportCancel Action = "user.import_cancel"
@@ -180,6 +184,9 @@ var Definitions = []Definition{
 	{UserLockoutClear, "Sign in lockout cleared", "Users", SeverityNotice},
 	{UserSuspend, "User suspended", "Users", SeverityCritical},
 	{UserUnsuspend, "User unsuspended", "Users", SeverityCritical},
+	{UserDeletionRequest, "Account deletion requested", "Users", SeverityNotice},
+	{UserDeletionSchedule, "Account scheduled for deletion", "Users", SeverityCritical},
+	{UserDeletionCancel, "Account deletion cancelled", "Users", SeverityCritical},
 	{UserCreate, "User created", "Users", SeverityNotice},
 	{UserImport, "User import started", "Users", SeverityCritical},
 	{UserImportCancel, "User import cancelled", "Users", SeverityNotice},

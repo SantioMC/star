@@ -77,11 +77,13 @@
   {#if !props.hidden}
     <nav
       data-open={mobileOpen}
-      class="w-60 min-w-60 h-dvh sticky top-0 border-r border-background-200 flex flex-col py-4 px-3 gap-1 bg-background-100 overflow-y-auto max-md:fixed max-md:left-0 max-md:z-50 max-md:-translate-x-full max-md:transition-transform max-md:data-[open=true]:translate-x-0"
+      class="w-60 min-w-60 h-dvh sticky top-0 border-r border-background-200 flex flex-col py-4 px-3 gap-1 bg-background-100 overflow-hidden max-md:fixed max-md:left-0 max-md:z-50 max-md:-translate-x-full max-md:transition-transform max-md:data-[open=true]:translate-x-0"
     >
-      <BrandMark class="mb-4 px-1 text-foreground" />
+      <BrandMark class="mb-4 px-1 text-foreground shrink-0" />
 
-      <div class="flex flex-col gap-4">
+      <div
+        class="flex-1 min-h-0 -mx-3 px-3 overflow-y-auto overscroll-contain flex flex-col gap-4"
+      >
         <div class="flex flex-col gap-0.5">
           <Category>Your Account</Category>
           {#if $portalEntries?.length}
@@ -207,7 +209,7 @@
         </div>
       </div>
 
-      <div class="mt-auto flex flex-col gap-2 px-3 py-2">
+      <div class="shrink-0 flex flex-col gap-2 px-3 py-2">
         <Segmented
           bind:value={$theme}
           label="Theme"
