@@ -25,6 +25,7 @@ func StartTicker(state *state.StarServer) {
 
 	go func() {
 		CleanupAuditLogs(context.Background(), state)
+		CleanupImportFailures(context.Background(), state)
 
 		for {
 			<-auditTicker.C
@@ -34,6 +35,7 @@ func StartTicker(state *state.StarServer) {
 
 			PrepareAuditLogs(context.Background(), state)
 			CleanupAuditLogs(context.Background(), state)
+			CleanupImportFailures(context.Background(), state)
 		}
 	}()
 

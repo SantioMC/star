@@ -262,6 +262,29 @@ func (db *Database) DeleteImportJobsFinishedBefore(ctx context.Context, before t
 	})
 }
 
+func (db *Database) DeleteImportFailuresFinishedBefore(ctx context.Context, before time.Time, batch int) (int64, error) {
+	result, err := db.DB().ExecContext(
+		ctx,
+		`
+		DELETE FROM import_failures
+		WHERE (job_id, line) IN (
+			SELECT failure.job_id, failure.line FROM import_failures failure
+			LEFT JOIN import_jobs job ON job.id = failure.job_id
+			WHERE job.id IS NULL OR job.finished_at < $1
+			LIMIT $2
+		)
+		`,
+		before,
+		batch,
+	)
+
+	if err != nil {
+		return 0, err
+	}
+
+	return result.RowsAffected()
+}
+
 func statusStrings(statuses []ImportStatus) []string {
 	values := make([]string, len(statuses))
 	for idx, status := range statuses {

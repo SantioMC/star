@@ -141,6 +141,10 @@ func (db *Database) Prepare(ctx context.Context) error {
 		return fmt.Errorf("failed to migrate the database: %w", err)
 	}
 
+	if migrated {
+		db.ResetConnections()
+	}
+
 	if err := db.EnsureIntegrity(ctx, migrated, preflight); err != nil {
 		return fmt.Errorf("failed to verify database integrity: %w", err)
 	}

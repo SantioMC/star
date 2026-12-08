@@ -8,13 +8,17 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/lib/pq"
 	"github.com/tubblelive/star/internal/tampering"
 	"github.com/vinovest/sqlx"
+	"golang.org/x/sync/errgroup"
 )
+
+// this is pretty garbage and honestly likely needs a cleanup, but it is pretty important and it does work
 
 var ErrUnknownTable = errors.New("table is not protected by integrity checks")
 
@@ -34,7 +38,7 @@ type sealedTable struct {
 	name     string
 	columns  []string
 	baseline func(ctx context.Context, db *Database, plan tablePlan) (int, error)
-	sweep    func(ctx context.Context, db *Database, periodic bool, tampered map[string]bool) error
+	sweep    func(ctx context.Context, db *Database, periodic bool, since *uint32, tampered map[string]bool) error
 	trust    func(ctx context.Context, db *Database, key string) error
 	discard  func(ctx context.Context, db *Database, key string) error
 }
@@ -58,8 +62,8 @@ func tableOf[E any, T sealable[E]]() sealedTable {
 		baseline: func(ctx context.Context, db *Database, plan tablePlan) (int, error) {
 			return baselineTable[E, T](ctx, db, plan)
 		},
-		sweep: func(ctx context.Context, db *Database, periodic bool, tampered map[string]bool) error {
-			return eachBatch[E, T](ctx, db, func(rows []E) error {
+		sweep: func(ctx context.Context, db *Database, periodic bool, since *uint32, tampered map[string]bool) error {
+			return eachBatch[E, T](ctx, db, since, func(rows []E) error {
 				for idx := range rows {
 					row := T(&rows[idx])
 					if !tampering.Verify(db.config.Keys, row) {
@@ -184,24 +188,26 @@ func (db *Database) DiscardRecord(ctx context.Context, table string, key string)
 	return sealed.discard(ctx, db, key)
 }
 
-func eachBatch[E any, T sealable[E]](ctx context.Context, db *Database, fn func(rows []E) error) error {
+func eachBatch[E any, T sealable[E]](ctx context.Context, db *Database, since *uint32, fn func(rows []E) error) error {
 	table := T(new(E)).SealTable()
 	key := keyColumn[E, T]()
-	cursor := ""
+	query := `SELECT * FROM ` + table + ` WHERE ` + key + `::text > $1`
+	args := []any{""}
+
+	if since != nil {
+		query += ` AND age(xmin) <= age($2::text::xid)`
+		args = append(args, strconv.FormatUint(uint64(*since), 10))
+	}
+
+	query += ` ORDER BY ` + key + `::text LIMIT 5000`
 
 	for {
-		rows, err := sqlx.ListContext[E](
-			ctx,
-			db.DB(),
-			`SELECT * FROM `+table+` WHERE `+key+`::text > $1 ORDER BY `+key+`::text LIMIT 500`,
-			cursor,
-		)
-
+		rows, err := sqlx.ListContext[E](ctx, db.DB(), query, args...)
 		if err != nil || len(rows) == 0 {
 			return err
 		}
 
-		cursor = T(&rows[len(rows)-1]).SealID()
+		args[0] = T(&rows[len(rows)-1]).SealID()
 		if err := fn(rows); err != nil {
 			return err
 		}
@@ -212,7 +218,7 @@ func baselineTable[E any, T sealable[E]](ctx context.Context, db *Database, plan
 	keys := db.config.Keys
 	resealed := 0
 
-	err := eachBatch[E, T](ctx, db, func(rows []E) error {
+	err := eachBatch[E, T](ctx, db, nil, func(rows []E) error {
 		stale := []E{}
 
 		for idx := range rows {
@@ -439,17 +445,67 @@ func (db *Database) PrepareIntegrity(ctx context.Context) (*IntegrityPreflight, 
 	}
 
 	for _, table := range sealedTables {
-		if !slices.Equal(manifest[table.name], table.columns) {
-			continue
-		}
-
-		preflight.tampered[table.name] = map[string]bool{}
-		if err := table.sweep(ctx, db, false, preflight.tampered[table.name]); err != nil {
-			return nil, err
+		if slices.Equal(manifest[table.name], table.columns) {
+			preflight.tampered[table.name] = map[string]bool{}
 		}
 	}
 
+	err = eachTable(func(table sealedTable) error {
+		tampered, ok := preflight.tampered[table.name]
+		if !ok {
+			return nil
+		}
+
+		return table.sweep(ctx, db, false, nil, tampered)
+	})
+
+	if err != nil {
+		return nil, err
+	}
+
 	return preflight, nil
+}
+
+func eachTable(fn func(table sealedTable) error) error {
+	var group errgroup.Group
+	group.SetLimit(4)
+
+	for _, table := range sealedTables {
+		group.Go(func() error {
+			return fn(table)
+		})
+	}
+
+	return group.Wait()
+}
+
+func (db *Database) sweepWatermark(ctx context.Context) (*uint32, error) {
+	state, valid, err := db.state(ctx, "@sweep")
+	if err != nil || state == nil || !valid {
+		return nil, err
+	}
+
+	parsed, err := strconv.ParseUint(state.Value, 10, 32)
+	if err != nil {
+		return nil, nil
+	}
+
+	age, err := sqlx.OneContext[int64](ctx, db.DB(), `SELECT age($1::text::xid)`, state.Value)
+	if err != nil || age < 0 {
+		return nil, err
+	}
+
+	watermark := uint32(parsed)
+	return &watermark, nil
+}
+
+func (db *Database) currentWatermark(ctx context.Context) (uint32, error) {
+	snapshot, err := sqlx.OneContext[uint64](ctx, db.DB(), `SELECT pg_snapshot_xmin(pg_current_snapshot())::text::bigint`)
+	if err != nil {
+		return 0, err
+	}
+
+	return uint32(snapshot), nil
 }
 
 func (db *Database) SweepIntegrity(ctx context.Context) {
@@ -475,14 +531,37 @@ func (db *Database) SweepIntegrity(ctx context.Context) {
 		})
 	}
 
-	started := time.Now()
-	for _, table := range sealedTables {
-		if err := table.sweep(ctx, db, true, map[string]bool{}); err != nil {
-			slog.Warn("failed to sweep table for tampering", "table", table.name, "err", err)
-		}
+	since, err := db.sweepWatermark(ctx)
+	if err != nil {
+		slog.Warn("failed to load the integrity sweep watermark", "err", err)
+		return
 	}
 
-	slog.Info("finished the integrity sweep", "elapsed", time.Since(started))
+	watermark, err := db.currentWatermark(ctx)
+	if err != nil {
+		slog.Warn("failed to read the current transaction watermark", "err", err)
+		return
+	}
+
+	started := time.Now()
+	err = eachTable(func(table sealedTable) error {
+		err := table.sweep(ctx, db, true, since, map[string]bool{})
+		if err != nil {
+			slog.Warn("failed to sweep table for tampering", "table", table.name, "err", err)
+		}
+
+		return err
+	})
+
+	if err != nil {
+		return
+	}
+
+	if err := db.saveState(ctx, "@sweep", strconv.FormatUint(uint64(watermark), 10)); err != nil {
+		slog.Warn("failed to save the integrity sweep watermark", "err", err)
+	}
+
+	slog.Info("finished the integrity sweep", "elapsed", time.Since(started), "full", since == nil)
 }
 
 func (db *Database) EnsureIntegrity(ctx context.Context, migrated bool, preflight *IntegrityPreflight) error {
