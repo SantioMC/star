@@ -3,6 +3,7 @@ package server
 import (
 	"errors"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 
@@ -30,6 +31,7 @@ func loginRouter(router fiber.Router) {
 	router.Post("/password", middleware.RateLimit(10), loginFlowPassword)
 	router.Post("/birthday", middleware.RateLimit(10), loginFlowBirthday)
 	router.Post("/restore", middleware.RateLimit(10), loginFlowRestore)
+	router.Post("/verification/resend", middleware.RateLimit(10), loginFlowResendVerification)
 	router.Post("/passkey/options", middleware.RateLimit(10), passkeyLoginOptions)
 	router.Post("/passkey", middleware.RateLimit(10), loginPasskey)
 
@@ -40,19 +42,28 @@ func loginRouter(router fiber.Router) {
 	router.Post("/provider/:provider/callback", providerLoginCallback)
 }
 
-func findUserByIdentifier(ctx fiber.Ctx, identifier string) *database.User {
+func findUserByIdentifier(ctx fiber.Ctx, identifier string) (*database.User, bool) {
 	star := common.GetState(ctx)
 
 	if !strings.Contains(identifier, "@") {
-		return star.Database.GetUserByName(ctx, identifier)
+		return star.Database.GetUserByName(ctx, identifier), false
 	}
 
-	matches := star.Database.GetUsersByVerifiedEmail(ctx, identifier)
-	if len(matches) != 1 {
+	verified := star.Database.GetUsersByEmail(ctx, identifier, true)
+	if len(verified) > 0 {
+		return soleUser(verified), false
+	}
+
+	unverified := star.Database.GetUsersByEmail(ctx, identifier, false)
+	return soleUser(unverified), true
+}
+
+func soleUser(users []database.User) *database.User {
+	if len(users) != 1 {
 		return nil
 	}
 
-	return &matches[0]
+	return &users[0]
 }
 
 func loginUser(ctx fiber.Ctx) error {
@@ -64,7 +75,7 @@ func loginUser(ctx fiber.Ctx) error {
 	}
 
 	hasher := star.PasswordHasher()
-	user := findUserByIdentifier(ctx, request.Username)
+	user, unverified := findUserByIdentifier(ctx, request.Username)
 
 	if user == nil {
 		if err := hasher.SimulateVerify(ctx, request.Password); err != nil {
@@ -113,6 +124,18 @@ func loginUser(ctx fiber.Ctx) error {
 	}
 
 	rehashPassword(ctx, star, account, request.Password)
+
+	if unverified {
+		slog.Info("login blocked", "reason", "email unverified", "user", user.ID)
+		audit.Log(ctx, audit.LoginFailed, audit.By(user), audit.With("reason", "email_unverified"))
+
+		stage, err := login.CreateRequireEmailVerificationStage(ctx, star, user, account, request.Username)
+		if err != nil {
+			return err
+		}
+
+		return ctx.JSON(stage)
+	}
 
 	// We have successfully passed first factor at this point
 	return continueLogin(ctx, star, user, account, "password")
@@ -362,6 +385,42 @@ func loginFlowRestore(ctx fiber.Ctx) error {
 	}
 
 	return ctx.JSON(stage)
+}
+
+func loginFlowResendVerification(ctx fiber.Ctx) error {
+	star := common.GetState(ctx)
+
+	var request types.LoginFlowEmailRequest
+	if err := ctx.Bind().Body(&request); err != nil {
+		return err
+	}
+
+	loginFlow, err := pendingFlow(ctx, star, request.Flow, database.StageEmailUnverified)
+	if err != nil {
+		return err
+	}
+
+	user := star.Database.GetUserByID(ctx, loginFlow.UserID)
+	if user == nil {
+		return login.ErrLoginFlowExpired
+	}
+
+	emails := star.Database.GetEmailsByUserID(ctx, user.ID)
+	index := slices.IndexFunc(emails, func(userEmail database.UserEmail) bool {
+		return !userEmail.Verified && strings.EqualFold(userEmail.Email, request.Email)
+	})
+
+	if index == -1 {
+		return fiber.NewError(400, "This email no longer needs to be verified, go back and log in again")
+	}
+
+	if err := reissueVerification(ctx, star, user, &emails[index]); err != nil {
+		return err
+	}
+
+	return ctx.JSON(fiber.Map{
+		"success": true,
+	})
 }
 
 func pendingFlow(ctx fiber.Ctx, star *state.StarServer, token string, stage database.LoginFlowStage) (*database.LoginFlow, error) {

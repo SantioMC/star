@@ -30,7 +30,10 @@ const (
 	StageBirthday LoginFlowStage = "birthday"
 	// Set when the user has signed in through an external provider and is waiting for the frontend to claim the flow
 	StageProvider LoginFlowStage = "provider"
-	StageRestore  LoginFlowStage = "restore"
+	// Set when the user is marked for deletion, but continuing will restore their account and cancel it
+	StageRestore LoginFlowStage = "restore"
+	// Set when the user has an unverified email, preventing logins
+	StageEmailUnverified LoginFlowStage = "email_unverified"
 )
 
 type LoginFlow struct {

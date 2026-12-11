@@ -139,6 +139,14 @@ func resendVerification(ctx fiber.Ctx) error {
 		return ctx.JSON(success)
 	}
 
+	if err := reissueVerification(ctx, star, user, userEmail); err != nil {
+		return err
+	}
+
+	return ctx.JSON(success)
+}
+
+func reissueVerification(ctx fiber.Ctx, star *state.StarServer, user *database.User, userEmail *database.UserEmail) error {
 	code := email.CreateCode(star.Settings.Load().EmailCodeLength)
 	reset, err := star.Database.ResetEmailCode(ctx, userEmail.ID, code)
 
@@ -148,14 +156,14 @@ func resendVerification(ctx fiber.Ctx) error {
 		sendVerificationEmail(star, user.Name, userEmail.Email, code)
 	}
 
-	return ctx.JSON(success)
+	return nil
 }
 
 func deleteUserEmail(ctx fiber.Ctx) error {
 	star := common.GetState(ctx)
 	emailID := ctx.Params("email")
 
-	userId, err := request.GetUserID(ctx)
+	userID, err := request.GetUserID(ctx)
 	if err != nil {
 		return err
 	}
@@ -165,11 +173,11 @@ func deleteUserEmail(ctx fiber.Ctx) error {
 		return fiber.NewError(404, "email not found")
 	}
 
-	if email.UserID != userId {
+	if email.UserID != userID {
 		return fiber.NewError(401, "you are not permitted to delete this email")
 	}
 
-	emails := star.Database.GetEmailsByUserID(ctx, userId)
+	emails := star.Database.GetEmailsByUserID(ctx, userID)
 	if len(emails) == 1 {
 		return fiber.NewError(400, "you may not remove the only email on your account")
 	}
@@ -192,7 +200,7 @@ func updatePrimaryEmail(ctx fiber.Ctx) error {
 	star := common.GetState(ctx)
 	emailID := ctx.Params("email")
 
-	userId, err := request.GetUserID(ctx)
+	userID, err := request.GetUserID(ctx)
 	if err != nil {
 		return err
 	}
@@ -202,11 +210,11 @@ func updatePrimaryEmail(ctx fiber.Ctx) error {
 		return fiber.NewError(404, "email not found")
 	}
 
-	if email.UserID != userId {
+	if email.UserID != userID {
 		return fiber.NewError(401, "the provided email is not associated with your account")
 	}
 
-	updated, err := star.Database.SetPrimaryEmail(ctx, userId, emailID)
+	updated, err := star.Database.SetPrimaryEmail(ctx, userID, emailID)
 	if err != nil {
 		return err
 	} else if !updated {

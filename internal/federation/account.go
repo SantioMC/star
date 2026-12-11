@@ -114,7 +114,7 @@ func createUser(
 		}
 	}
 
-	if verified && len(star.Database.GetUsersByVerifiedEmail(ctx, *identity.Email)) > 0 {
+	if verified && len(star.Database.GetUsersByEmail(ctx, *identity.Email, true)) > 0 {
 		return nil, nil, ErrEmailInUse
 	}
 

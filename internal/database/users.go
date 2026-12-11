@@ -162,17 +162,18 @@ func (db *Database) GetUsersByName(ctx context.Context, name string) []User {
 	return users
 }
 
-func (db *Database) GetUsersByVerifiedEmail(ctx context.Context, email string) []User {
+func (db *Database) GetUsersByEmail(ctx context.Context, email string, verified bool) []User {
 	emails, err := list[UserEmail](
 		ctx,
 		db,
 		db.DB(),
-		`SELECT * FROM user_emails WHERE LOWER(email) = LOWER($1) AND verified = true`,
+		`SELECT * FROM user_emails WHERE LOWER(email) = LOWER($1) AND verified = $2`,
 		email,
+		verified,
 	)
 
 	if err != nil {
-		slog.Error("failed to get verified emails", "err", err)
+		slog.Error("failed to get emails", "verified", verified, "err", err)
 		return []User{}
 	}
 

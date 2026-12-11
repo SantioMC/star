@@ -9,8 +9,9 @@
     import Icon from "@/components/icon.svelte";
     import Input from "@/components/input.svelte";
     import { Label } from "@/components/ui/label";
+    import { Countdown } from "@/countdown.svelte";
     import { validateUsername, type UsernameRules } from "@/username";
-    import { onMount } from "svelte";
+    import { onDestroy, onMount } from "svelte";
     import { toast } from "svelte-sonner";
 
     let registered = $state(false);
@@ -20,8 +21,7 @@
     let promptCaptcha = $state(false);
     let error = $state("");
 
-    let countdown = $state<number>(0);
-    let countdownInterval = $state<number | undefined>();
+    const countdown = new Countdown();
 
     let email = $state("");
     let username = $state("");
@@ -39,6 +39,8 @@
     const usernameIssue = $derived(
         usernameRules && username ? validateUsername(username, usernameRules) : null,
     );
+
+    onDestroy(() => countdown.stop());
 
     onMount(async () => {
         const requirements = await star.getRegisterRequirements();
@@ -87,24 +89,9 @@
             return;
         }
 
-        resetCountdown();
+        countdown.start(60);
         registeredEmail = email;
         registered = true;
-    };
-
-    const resetCountdown = () => {
-        countdown = 60;
-
-        if (countdownInterval) {
-            clearInterval(countdownInterval);
-        }
-
-        countdownInterval = setInterval(() => {
-            if (--countdown <= 0) {
-                clearInterval(countdownInterval);
-                countdownInterval = undefined;
-            }
-        }, 1000);
     };
 
     const captchaCallback = async (token: string) => {
@@ -119,7 +106,7 @@
         loading = true;
         const data = await star.resendVerification(registeredEmail);
 
-        resetCountdown();
+        countdown.start(60);
         loading = false;
 
         if ("error" in data) {
@@ -176,10 +163,10 @@
                     variant="secondary"
                     onclick={resendEmail}
                     {loading}
-                    disabled={countdown > 0}
+                    disabled={countdown.remaining > 0}
                 >
-                    {#if countdown > 0}
-                        Resend email ({countdown}s)
+                    {#if countdown.remaining > 0}
+                        Resend email ({countdown.remaining}s)
                     {:else}
                         Resend email
                     {/if}

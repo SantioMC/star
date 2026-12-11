@@ -22,6 +22,7 @@
     import BirthdayStep from "./components/birthday-step.svelte";
     import CaptchaStep from "./components/captcha-step.svelte";
     import CredentialsStep from "./components/credentials-step.svelte";
+    import EmailUnverifiedStep from "./components/email-unverified-step.svelte";
     import MfaStep from "./components/mfa-step.svelte";
     import PasswordChangeStep from "./components/password-change-step.svelte";
     import RestoreStep from "./components/restore-step.svelte";
@@ -32,7 +33,8 @@
         | { kind: "mfa"; flow: string; factors: star.MFAMethod[] }
         | { kind: "password-change"; flow: string }
         | { kind: "birthday"; flow: string }
-        | { kind: "restore"; flow: string; scheduledFor: string };
+        | { kind: "restore"; flow: string; scheduledFor: string }
+        | { kind: "email-unverified"; flow: string; email: string };
 
     const intent = getLoginIntent();
     const knownUsername = $user?.username;
@@ -84,6 +86,12 @@
                     title: "Restore your account",
                     description:
                         "Your account is scheduled for deletion",
+                };
+            case "email-unverified":
+                return {
+                    title: "Verify your email",
+                    description:
+                        "You need to verify your email before you can log in",
                 };
         }
 
@@ -190,6 +198,14 @@
                     kind: "restore",
                     flow: response.flow,
                     scheduledFor: response.scheduled_for,
+                };
+                return;
+            case "email_unverified":
+                error = "";
+                step = {
+                    kind: "email-unverified",
+                    flow: response.flow,
+                    email: response.email,
                 };
                 return;
             default:
@@ -318,6 +334,12 @@
             flow={step.flow}
             scheduledFor={step.scheduledFor}
             onstage={handleStage}
+            oncancel={() => restart()}
+        />
+    {:else if step.kind === "email-unverified"}
+        <EmailUnverifiedStep
+            flow={step.flow}
+            email={step.email}
             oncancel={() => restart()}
         />
     {/if}
