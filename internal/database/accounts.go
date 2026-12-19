@@ -283,11 +283,11 @@ func (db *Database) DeleteAccountByID(ctx context.Context, id string) error {
 	return err
 }
 
-func (db *Database) CanRemoveAccount(ctx context.Context, account *Account) (bool, error) {
-	return db.canRemoveAccount(ctx, db.DB(), account)
+func (db *Database) CanRemoveAccount(ctx context.Context, account *Account, allowPassword bool) (bool, error) {
+	return db.canRemoveAccount(ctx, db.DB(), account, allowPassword)
 }
 
-func (db *Database) canRemoveAccount(ctx context.Context, queryer sqlx.QueryerContext, account *Account) (bool, error) {
+func (db *Database) canRemoveAccount(ctx context.Context, queryer sqlx.QueryerContext, account *Account, allowPassword bool) (bool, error) {
 	return one[bool](
 		ctx,
 		db,
@@ -298,17 +298,18 @@ func (db *Database) canRemoveAccount(ctx context.Context, queryer sqlx.QueryerCo
 			LEFT JOIN providers ON providers.id = accounts.provider_id
 			WHERE accounts.user_id = $1
 			AND accounts.id != $2
-			AND (accounts.password IS NOT NULL OR providers.enabled)
+			AND ((accounts.password IS NOT NULL AND $3) OR providers.enabled)
 		) OR EXISTS (
 			SELECT 1 FROM passkeys WHERE user_id = $1
 		)
 		`,
 		account.UserID,
 		account.ID,
+		allowPassword,
 	)
 }
 
-func (db *Database) RemoveProviderAccount(ctx context.Context, account *Account, familyID string) (bool, error) {
+func (db *Database) RemoveProviderAccount(ctx context.Context, account *Account, familyID string, allowPassword bool) (bool, error) {
 	tx, err := db.DB().BeginTxx(ctx, nil)
 	if err != nil {
 		return false, err
@@ -320,7 +321,7 @@ func (db *Database) RemoveProviderAccount(ctx context.Context, account *Account,
 		return false, err
 	}
 
-	if removable, err := db.canRemoveAccount(ctx, tx, account); err != nil || !removable {
+	if removable, err := db.canRemoveAccount(ctx, tx, account, allowPassword); err != nil || !removable {
 		return false, err
 	}
 

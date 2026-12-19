@@ -10,6 +10,7 @@ import (
 	"github.com/go-webauthn/webauthn/webauthn"
 	"github.com/tubblelive/star/internal/database/models"
 	"github.com/tubblelive/star/internal/tampering"
+	"github.com/vinovest/sqlx"
 )
 
 const PasskeyKey = "pk"
@@ -82,11 +83,36 @@ func (db *Database) CountUserPasskeys(ctx context.Context, userID string) (int, 
 	return len(passkeys), err
 }
 
-func (db *Database) CreatePasskey(ctx context.Context, passkey *Passkey) error {
-	return sealedInsert[Passkey](
+func (db *Database) CanRemovePasskey(ctx context.Context, passkey *Passkey, allowPassword bool) (bool, error) {
+	return one[bool](
 		ctx,
 		db,
 		db.DB(),
+		`
+		SELECT EXISTS (
+			SELECT 1 FROM passkeys WHERE user_id = $1 AND id != $2
+		) OR EXISTS (
+			SELECT 1 FROM accounts
+			LEFT JOIN providers ON providers.id = accounts.provider_id
+			WHERE accounts.user_id = $1
+			AND ((accounts.password IS NOT NULL AND $3) OR providers.enabled)
+		)
+		`,
+		passkey.UserID,
+		passkey.ID,
+		allowPassword,
+	)
+}
+
+func (db *Database) CreatePasskey(ctx context.Context, passkey *Passkey) error {
+	return db.insertPasskey(ctx, db.DB(), passkey)
+}
+
+func (db *Database) insertPasskey(ctx context.Context, execer sqlx.ExtContext, passkey *Passkey) error {
+	return sealedInsert[Passkey](
+		ctx,
+		db,
+		execer,
 		passkey.ID,
 		`
 		INSERT INTO passkeys (

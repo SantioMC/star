@@ -1,6 +1,7 @@
 package types
 
 import (
+	"encoding/json"
 	"time"
 
 	"github.com/tubblelive/star/internal/database"
@@ -45,6 +46,7 @@ type RegisterRequirements struct {
 	Username         username.Settings `json:"username"`
 	BirthdayTracked  bool              `json:"birthday_tracked"`
 	BirthdayRequired bool              `json:"birthday_required"`
+	AllowPasswords   bool              `json:"allow_passwords"`
 }
 
 type RegisterRequest struct {
@@ -96,11 +98,13 @@ type LookupInviteRequest struct {
 }
 
 type AcceptInviteRequest struct {
-	Code      string  `json:"code" validate:"required,max=64"`
-	Password  string  `json:"password" validate:"required"`
-	FirstName *string `json:"first_name" validate:"omitempty,max=255"`
-	LastName  *string `json:"last_name" validate:"omitempty,max=255"`
-	Birthday  *string `json:"birthday" validate:"omitempty,max=10"`
+	Code       string          `json:"code" validate:"required,max=64"`
+	Password   string          `json:"password"`
+	Challenge  string          `json:"challenge" validate:"max=64"`
+	Credential json.RawMessage `json:"credential"`
+	FirstName  *string         `json:"first_name" validate:"omitempty,max=255"`
+	LastName   *string         `json:"last_name" validate:"omitempty,max=255"`
+	Birthday   *string         `json:"birthday" validate:"omitempty,max=10"`
 }
 
 type InviteLink struct {
@@ -119,6 +123,7 @@ type InviteDetails struct {
 	Birthday         *models.Date `json:"birthday"`
 	BirthdayTracked  bool         `json:"birthday_tracked"`
 	BirthdayRequired bool         `json:"birthday_required"`
+	AllowPasswords   bool         `json:"allow_passwords"`
 	ExpiresAt        time.Time    `json:"expires_at"`
 }
 

@@ -198,6 +198,10 @@ func updateSettings(ctx fiber.Ctx) error {
 		settings.AllowLogins = *request.AllowLogins
 	}
 
+	if request.AllowPasswords != nil {
+		settings.AllowPasswords = *request.AllowPasswords
+	}
+
 	if request.EmailCodeLength != nil {
 		settings.EmailCodeLength = *request.EmailCodeLength
 	}

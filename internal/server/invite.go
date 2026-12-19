@@ -12,6 +12,7 @@ import (
 	"github.com/tubblelive/star/internal/branding"
 	"github.com/tubblelive/star/internal/database"
 	"github.com/tubblelive/star/internal/openid"
+	"github.com/tubblelive/star/internal/passkey"
 	"github.com/tubblelive/star/internal/password"
 	"github.com/tubblelive/star/internal/permission"
 	"github.com/tubblelive/star/internal/server/common"
@@ -28,6 +29,7 @@ func inviteRouter(router fiber.Router) {
 
 	router.Post("/", middleware.RequireAuth, middleware.RequireScope(openid.ScopeAdminUsersWrite), middleware.RequirePermission(permission.PermissionAdminInviteUsers), middleware.RequireFingerprint, createInvite)
 	router.Post("/lookup", limiter, lookupInvite)
+	router.Post("/passkey", limiter, enrollInvitePasskey)
 	router.Post("/accept", limiter, acceptInvite)
 }
 
@@ -223,7 +225,8 @@ func lookupInvite(ctx fiber.Ctx) error {
 		return ErrInviteInvalid
 	}
 
-	policy := star.Settings.Load().GetAgePolicy()
+	settings := star.Settings.Load()
+	policy := settings.GetAgePolicy()
 
 	return ctx.JSON(types.InviteDetails{
 		Username:         user.Name,
@@ -233,8 +236,69 @@ func lookupInvite(ctx fiber.Ctx) error {
 		Birthday:         user.Birthday,
 		BirthdayTracked:  policy.Tracked,
 		BirthdayRequired: policy.Enabled(),
+		AllowPasswords:   settings.AllowPasswords,
 		ExpiresAt:        invite.ExpiresAt,
 	})
+}
+
+func enrollInvitePasskey(ctx fiber.Ctx) error {
+	star := common.GetState(ctx)
+
+	var data types.LookupInviteRequest
+	if err := ctx.Bind().Body(&data); err != nil {
+		return err
+	}
+
+	invite := star.Database.GetUserInviteByToken(ctx, data.Code)
+	if invite == nil {
+		return ErrInviteInvalid
+	}
+
+	user := star.Database.GetUserByID(ctx, invite.UserID)
+	if user == nil {
+		return ErrInviteInvalid
+	}
+
+	challenge, options, err := passkey.BeginRegistration(ctx, star, user)
+	if err != nil {
+		return err
+	}
+
+	return ctx.JSON(fiber.Map{
+		"challenge": challenge,
+		"options":   options,
+	})
+}
+
+func newInviteAccount(
+	ctx fiber.Ctx,
+	star *state.StarServer,
+	user *database.User,
+	primary *database.UserEmail,
+	plaintext string,
+) (*database.Account, error) {
+	sanitized, err := password.ValidatePassword(plaintext, star.Settings.Load().GetPasswordSettings())
+	if err != nil {
+		return nil, fiber.NewError(400, err.Error())
+	}
+
+	hasher := star.PasswordHasher()
+	hashed, err := hasher.Hash(ctx, sanitized)
+
+	if err != nil {
+		return nil, err
+	}
+
+	return &database.Account{
+		ID:          database.CreateID(database.AccountKey),
+		Type:        "internal",
+		UserID:      user.ID,
+		Email:       &primary.Email,
+		Name:        &user.Name,
+		Password:    &hashed,
+		PasswordAlg: hasher.Algorithm(),
+		CreatedAt:   time.Now(),
+	}, nil
 }
 
 func acceptInvite(ctx fiber.Ctx) error {
@@ -283,30 +347,21 @@ func acceptInvite(ctx fiber.Ctx) error {
 		return err
 	}
 
-	sanitized, err := password.ValidatePassword(data.Password, settings.GetPasswordSettings())
-	if err != nil {
-		return fiber.NewError(400, err.Error())
-	}
+	var account *database.Account
+	var created *database.Passkey
+	var err error
 
-	hasher := star.PasswordHasher()
-	hashed, err := hasher.Hash(ctx, sanitized)
+	if settings.AllowPasswords {
+		account, err = newInviteAccount(ctx, star, user, primary, data.Password)
+	} else {
+		created, err = passkey.VerifyRegistration(ctx, star, user, data.Challenge, "Passkey", data.Credential)
+	}
 
 	if err != nil {
 		return err
 	}
 
-	account := &database.Account{
-		ID:          database.CreateID(database.AccountKey),
-		Type:        "internal",
-		UserID:      user.ID,
-		Email:       &primary.Email,
-		Name:        &user.Name,
-		Password:    &hashed,
-		PasswordAlg: hasher.Algorithm(),
-		CreatedAt:   time.Now(),
-	}
-
-	accepted, err := star.Database.AcceptUserInvite(ctx, invite, user, account)
+	accepted, err := star.Database.AcceptUserInvite(ctx, invite, user, account, created)
 	if err != nil {
 		return err
 	} else if !accepted {
@@ -315,6 +370,10 @@ func acceptInvite(ctx fiber.Ctx) error {
 
 	slog.Info("invite accepted", "user", user.ID)
 	audit.Log(ctx, audit.UserInviteAccept, audit.By(user))
+
+	if created != nil {
+		audit.Log(ctx, audit.MFAPasskeyAdd, audit.By(user), audit.With("passkey", created.ID), audit.Private("name", created.Name))
+	}
 
 	return ctx.JSON(fiber.Map{
 		"success": true,

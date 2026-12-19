@@ -150,7 +150,7 @@ func (db *Database) RegenerateUserInvite(ctx context.Context, invite *UserInvite
 	return updated > 0, err
 }
 
-func (db *Database) AcceptUserInvite(ctx context.Context, invite *UserInvite, user *User, account *Account) (bool, error) {
+func (db *Database) AcceptUserInvite(ctx context.Context, invite *UserInvite, user *User, account *Account, passkey *Passkey) (bool, error) {
 	tx, err := db.DB().BeginTxx(ctx, nil)
 	if err != nil {
 		return false, err
@@ -177,8 +177,16 @@ func (db *Database) AcceptUserInvite(ctx context.Context, invite *UserInvite, us
 		return false, err
 	}
 
-	if err := db.insertAccount(ctx, tx, account); err != nil {
-		return false, duplicate(err)
+	if account != nil {
+		if err := db.insertAccount(ctx, tx, account); err != nil {
+			return false, duplicate(err)
+		}
+	}
+
+	if passkey != nil {
+		if err := db.insertPasskey(ctx, tx, passkey); err != nil {
+			return false, duplicate(err)
+		}
 	}
 
 	return true, tx.Commit()

@@ -35,6 +35,7 @@
 
     let usernameRules = $state<UsernameRules | null>(null);
     let birthdayTracked = $state(false);
+    let allowPasswords = $state(true);
 
     const usernameIssue = $derived(
         usernameRules && profile.username
@@ -60,6 +61,8 @@
         const requirements = await star.getRegisterRequirements();
         usernameRules = requirements?.username ?? null;
         birthdayTracked = requirements?.birthday_tracked ?? false;
+        allowPasswords = requirements?.allow_passwords ?? true;
+        if (!allowPasswords) type = "service";
     };
 
     const buildRequest = (): star.CreateUserRequest => {
@@ -113,7 +116,18 @@
         </div>
 
         <div class="flex flex-col gap-5">
-            <Segmented bind:value={type} options={typeOptions} label="Type" />
+            {#if allowPasswords}
+                <Segmented
+                    bind:value={type}
+                    options={typeOptions}
+                    label="Type"
+                />
+            {:else}
+                <p class="text-sm text-muted">
+                    Passwords are disabled, invite regular users instead so
+                    they can create a passkey.
+                </p>
+            {/if}
 
             {#if type === "service"}
                 <UsernameField

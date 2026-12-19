@@ -44,6 +44,8 @@
 
     onMount(async () => {
         const requirements = await star.getRegisterRequirements();
+        if (requirements && !requirements.allow_passwords) return goto("/login");
+
         usernameRules = requirements?.username ?? null;
         birthdayTracked = requirements?.birthday_tracked ?? false;
         birthdayRequired = requirements?.birthday_required ?? false;

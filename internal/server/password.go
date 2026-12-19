@@ -10,6 +10,7 @@ import (
 	"github.com/tubblelive/star/internal/branding"
 	"github.com/tubblelive/star/internal/cache"
 	"github.com/tubblelive/star/internal/database"
+	"github.com/tubblelive/star/internal/login"
 	"github.com/tubblelive/star/internal/password"
 	"github.com/tubblelive/star/internal/permission"
 	"github.com/tubblelive/star/internal/server/common"
@@ -50,7 +51,7 @@ func requestPasswordReset(ctx fiber.Ctx) error {
 	}
 
 	account := star.Database.GetInternalAccountByUserID(ctx, userEmail.UserID)
-	if account == nil || account.Password == nil {
+	if account == nil || account.Password == nil || !login.PasswordsAllowed(ctx, star, userEmail.UserID) {
 		return ctx.JSON(success)
 	}
 
@@ -110,6 +111,10 @@ func adminSendPasswordReset(ctx fiber.Ctx) error {
 
 	if !star.Database.UserHasPermission(ctx, user.ID, permission.PermissionResetPassword.Name) {
 		return fiber.NewError(403, "Password resets are not permitted for this account")
+	}
+
+	if !login.PasswordsAllowed(ctx, star, user.ID) {
+		return login.ErrPasswordsDisabled
 	}
 
 	account := star.Database.GetInternalAccountByUserID(ctx, user.ID)
@@ -244,6 +249,8 @@ func completePasswordReset(ctx fiber.Ctx) error {
 	reset, err := pendingPasswordReset(ctx, star, data.Token)
 	if err != nil {
 		return err
+	} else if !login.PasswordsAllowed(ctx, star, reset.UserID) {
+		return login.ErrPasswordsDisabled
 	}
 
 	sanitized, err := password.ValidatePassword(data.Password, star.Settings.Load().GetPasswordSettings())

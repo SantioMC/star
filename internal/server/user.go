@@ -12,6 +12,7 @@ import (
 	"github.com/tubblelive/star/internal/cache"
 	"github.com/tubblelive/star/internal/database"
 	"github.com/tubblelive/star/internal/export"
+	"github.com/tubblelive/star/internal/login"
 	"github.com/tubblelive/star/internal/openid"
 	"github.com/tubblelive/star/internal/password"
 	"github.com/tubblelive/star/internal/permission"
@@ -166,6 +167,7 @@ func getRegisterRequirements(ctx fiber.Ctx) error {
 		Username:         *settings.GetUsernameSettings(),
 		BirthdayTracked:  policy.Tracked,
 		BirthdayRequired: policy.Enabled(),
+		AllowPasswords:   settings.AllowPasswords,
 	})
 }
 
@@ -224,6 +226,8 @@ func registerUser(ctx fiber.Ctx) error {
 
 	if !settings.AllowRegistration {
 		return fiber.NewError(403, "Registration is currently disabled")
+	} else if !settings.AllowPasswords {
+		return login.ErrPasswordsDisabled
 	}
 
 	var request types.RegisterRequest
@@ -370,6 +374,10 @@ func createRegularUser(ctx fiber.Ctx) error {
 	star := common.GetState(ctx)
 	settings := star.Settings.Load()
 
+	if !settings.AllowPasswords {
+		return fiber.NewError(403, "Passwords are disabled on this server, invite the user instead")
+	}
+
 	requesterID, err := request.GetUserID(ctx)
 	if err != nil {
 		return err
@@ -441,6 +449,10 @@ func changePassword(ctx fiber.Ctx) error {
 	user, err := request.GetUser(ctx)
 	if err != nil {
 		return err
+	}
+
+	if !login.PasswordsAllowed(ctx, star, user.ID) {
+		return login.ErrPasswordsDisabled
 	}
 
 	hasher := star.PasswordHasher()
@@ -550,7 +562,7 @@ func deletePassword(ctx fiber.Ctx) error {
 		return fiber.NewError(400, "You do not have a password set")
 	}
 
-	removable, err := star.Database.CanRemoveAccount(ctx, internalAccount)
+	removable, err := star.Database.CanRemoveAccount(ctx, internalAccount, false)
 	if err != nil {
 		return err
 	} else if !removable {
@@ -931,6 +943,10 @@ func adminSetPassword(ctx fiber.Ctx) error {
 
 	if user.Type == database.UserTypeService {
 		return fiber.NewError(400, "Service accounts can not have a password")
+	}
+
+	if !login.PasswordsAllowed(ctx, star, user.ID) {
+		return login.ErrPasswordsDisabled
 	}
 
 	invite, err := star.Database.GetUserInvite(ctx, user.ID)

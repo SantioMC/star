@@ -60,6 +60,25 @@ export const registerPasskey = async (name: string) => {
   return star.verifyPasskey(options.challenge, name, credential);
 };
 
+export const acceptInviteWithPasskey = async (
+  details: Pick<star.AcceptInviteRequest, "code" | "birthday">,
+) => {
+  const options = await star.enrollInvitePasskey(details.code);
+  if ("error" in options) return options;
+
+  const credential = await ceremony(() =>
+    startRegistration({ optionsJSON: options.options }),
+  );
+
+  if (credential === null || "error" in credential) return credential;
+
+  return star.acceptInvite({
+    ...details,
+    challenge: options.challenge,
+    credential,
+  });
+};
+
 export const syncPasskeys = async () => {
   if (!("signalAllAcceptedCredentials" in PublicKeyCredential)) return;
 

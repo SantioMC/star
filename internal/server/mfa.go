@@ -9,6 +9,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/tubblelive/star/internal/audit"
 	"github.com/tubblelive/star/internal/database"
+	"github.com/tubblelive/star/internal/login"
 	"github.com/tubblelive/star/internal/mfa"
 	"github.com/tubblelive/star/internal/openid"
 	"github.com/tubblelive/star/internal/passkey"
@@ -352,6 +353,13 @@ func deletePasskey(ctx fiber.Ctx) error {
 	existing := star.Database.GetUserPasskeyByID(ctx, userID, ctx.Params("passkey"))
 	if existing == nil {
 		return fiber.NewError(404, "Passkey not found")
+	}
+
+	removable, err := star.Database.CanRemovePasskey(ctx, existing, login.PasswordsAllowed(ctx, star, userID))
+	if err != nil {
+		return err
+	} else if !removable {
+		return fiber.NewError(400, "You must add another passkey or form of authentication before removing this one")
 	}
 
 	if err := star.Database.DeletePasskeyByID(ctx, existing.ID); err != nil {

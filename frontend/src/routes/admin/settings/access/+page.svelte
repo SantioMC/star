@@ -16,6 +16,7 @@
 
   let allowRegistration = $state(settings.current!.allow_registration);
   let allowLogins = $state(settings.current!.allow_logins);
+  let allowPasswords = $state(settings.current!.allow_passwords);
   let trackBirthdays = $state(settings.current!.track_birthdays);
   let minimumAge = $state(String(settings.current!.minimum_age));
   let captchaProvider = $state(settings.current!.captcha_provider);
@@ -38,6 +39,7 @@
   const dirty = $derived(
     allowRegistration !== settings.current!.allow_registration ||
       allowLogins !== settings.current!.allow_logins ||
+      allowPasswords !== settings.current!.allow_passwords ||
       trackBirthdays !== settings.current!.track_birthdays ||
       effectiveMinimumAge !== settings.current!.minimum_age ||
       Number(lockoutThreshold) !== settings.current!.lockout_threshold ||
@@ -94,6 +96,7 @@
     const saved = await settings.update({
       allow_registration: allowRegistration,
       allow_logins: allowLogins,
+      allow_passwords: allowPasswords,
       track_birthdays: trackBirthdays,
       minimum_age: effectiveMinimumAge,
       lockout_threshold: Number(lockoutThreshold),
@@ -114,6 +117,7 @@
   const discard = () => {
     allowRegistration = settings.current!.allow_registration;
     allowLogins = settings.current!.allow_logins;
+    allowPasswords = settings.current!.allow_passwords;
     trackBirthdays = settings.current!.track_birthdays;
     minimumAge = String(settings.current!.minimum_age);
     lockoutThreshold = String(settings.current!.lockout_threshold);
@@ -154,6 +158,13 @@
         <span class="font-mono text-foreground/80">user:login:bypass</span>
         permission may sign in. Existing sessions stay valid either way.
       </CheckboxCard>
+
+      <CheckboxCard bind:checked={allowPasswords} title="Allow passwords">
+        Lets users sign in with a password. Turn this off to use passkeys
+        instead: invited users create a passkey, and only accounts holding the
+        <span class="font-mono text-foreground/80">user:password:bypass</span>
+        permission may still use a password. Sign in providers are not affected.
+      </CheckboxCard>
     </div>
 
     {#if !allowLogins}
@@ -161,6 +172,13 @@
         Make sure your own account has the
         <span class="font-mono">user:login:bypass</span>
         permission before signing out.
+      </Notice>
+    {/if}
+
+    {#if !allowPasswords}
+      <Notice icon="alert-triangle" title="Passwords are disabled.">
+        Users without a passkey or a connected sign in provider can't sign in.
+        Add a passkey to your own account before signing out.
       </Notice>
     {/if}
   </Card>

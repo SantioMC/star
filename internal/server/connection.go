@@ -9,6 +9,7 @@ import (
 	"github.com/tubblelive/star/internal/cache"
 	"github.com/tubblelive/star/internal/database"
 	"github.com/tubblelive/star/internal/federation"
+	"github.com/tubblelive/star/internal/login"
 	"github.com/tubblelive/star/internal/openid"
 	"github.com/tubblelive/star/internal/permission"
 	"github.com/tubblelive/star/internal/server/common"
@@ -121,7 +122,7 @@ func deleteConnection(ctx fiber.Ctx) error {
 		return fiber.NewError(404, "This provider is not connected to your account")
 	}
 
-	removed, err := star.Database.RemoveProviderAccount(ctx, account, jwt.SessionID)
+	removed, err := star.Database.RemoveProviderAccount(ctx, account, jwt.SessionID, login.PasswordsAllowed(ctx, star, account.UserID))
 	if err != nil {
 		return err
 	} else if !removed {
