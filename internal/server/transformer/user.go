@@ -85,8 +85,24 @@ type AdminUser struct {
 	HasPassword            bool                     `json:"has_password"`
 	PasswordAlgorithm      *password.Algorithm      `json:"password_algorithm"`
 	PasswordChangeRequired bool                     `json:"password_change_required"`
+	TwoFactor              bool                     `json:"two_factor"`
+	Providers              []LinkedProvider         `json:"providers"`
 	Manageable             bool                     `json:"manageable"`
 	CreatedAt              time.Time                `json:"created_at"`
+}
+
+type LinkedProvider struct {
+	ID       string    `json:"id"`
+	Name     string    `json:"name"`
+	Enabled  bool      `json:"enabled"`
+	LinkedAt time.Time `json:"linked_at"`
+}
+
+type SignInMethods struct {
+	Passkeys        []UserPasskey `json:"passkeys"`
+	Totp            bool          `json:"totp"`
+	BackupCodes     int           `json:"backup_codes"`
+	PasswordAllowed bool          `json:"password_allowed"`
 }
 
 type Lockout struct {
@@ -118,6 +134,8 @@ func TransformAdminUser(
 	suspension *database.UserSuspension,
 	invite *database.UserInvite,
 	deletion *database.UserDeletion,
+	twoFactor bool,
+	providers []LinkedProvider,
 	reach int,
 ) AdminUser {
 	var primaryEmail *string
@@ -154,6 +172,8 @@ func TransformAdminUser(
 		HasPassword:            passwordAlgorithm != nil,
 		PasswordAlgorithm:      passwordAlgorithm,
 		PasswordChangeRequired: account != nil && account.PasswordChangeRequired,
+		TwoFactor:              twoFactor,
+		Providers:              providers,
 		Manageable:             weight <= reach,
 		CreatedAt:              user.CreatedAt,
 	}

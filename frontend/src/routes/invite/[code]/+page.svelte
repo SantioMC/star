@@ -9,6 +9,8 @@
     import Input from "@/components/input.svelte";
     import NewPasswordFields from "@/components/new-password-fields.svelte";
     import { Label } from "@/components/ui/label";
+    import { acceptInviteWithPasskey } from "@/passkey";
+    import { browserSupportsWebAuthn } from "@simplewebauthn/browser";
     import { onMount } from "svelte";
 
     const code = page.params.code!;
@@ -40,24 +42,31 @@
 
     const submit = async (event: Event) => {
         event.preventDefault();
-        if (loading) return;
+        if (loading || !invite) return;
 
         error = "";
 
-        if (password !== confirmPassword) {
+        if (invite.allow_passwords && password !== confirmPassword) {
             error = "Your passwords do not match!";
             return;
         }
 
         loading = true;
-        const response = await star.acceptInvite({
-            code,
-            password,
-            first_name: firstName ? firstName : undefined,
-            last_name: lastName ? lastName : undefined,
-            birthday: birthday ? birthday : undefined,
-        });
+        const response = invite.allow_passwords
+            ? await star.acceptInvite({
+                  code,
+                  password,
+                  first_name: firstName ? firstName : undefined,
+                  last_name: lastName ? lastName : undefined,
+                  birthday: birthday ? birthday : undefined,
+              })
+            : await acceptInviteWithPasskey({
+                  code,
+                  birthday: birthday ? birthday : undefined,
+              });
         loading = false;
+
+        if (response === null) return;
 
         if ("error" in response) {
             if (response.status === 410) {
@@ -111,7 +120,9 @@
         <div class="flex flex-col mb-6">
             <h1 class="text-lg">Finish setting up your account</h1>
             <p class="text-muted text-sm">
-                You can change these details after signing in
+                {invite.allow_passwords
+                    ? "You can change these details after signing in"
+                    : "Create a passkey to sign in with your fingerprint, face, screen lock or security key"}
             </p>
         </div>
 
@@ -135,34 +146,36 @@
                     <Label for="email" class="select-none">Email</Label>
                     <Input value={invite.email} id="email" disabled />
                 </div>
-                <div class="grid gap-6 sm:grid-cols-2">
-                    <div class="grid gap-2">
-                        <Label for="first-name" class="select-none">
-                            First Name
-                        </Label>
-                        <Input
-                            bind:value={firstName}
-                            id="first-name"
-                            type="text"
-                            maxlength={255}
-                            autocomplete="given-name"
-                            disabled={invite.first_name !== null}
-                        />
+                {#if invite.allow_passwords}
+                    <div class="grid gap-6 sm:grid-cols-2">
+                        <div class="grid gap-2">
+                            <Label for="first-name" class="select-none">
+                                First Name
+                            </Label>
+                            <Input
+                                bind:value={firstName}
+                                id="first-name"
+                                type="text"
+                                maxlength={255}
+                                autocomplete="given-name"
+                                disabled={invite.first_name !== null}
+                            />
+                        </div>
+                        <div class="grid gap-2">
+                            <Label for="last-name" class="select-none">
+                                Last Name
+                            </Label>
+                            <Input
+                                bind:value={lastName}
+                                id="last-name"
+                                type="text"
+                                maxlength={255}
+                                autocomplete="family-name"
+                                disabled={invite.last_name !== null}
+                            />
+                        </div>
                     </div>
-                    <div class="grid gap-2">
-                        <Label for="last-name" class="select-none">
-                            Last Name
-                        </Label>
-                        <Input
-                            bind:value={lastName}
-                            id="last-name"
-                            type="text"
-                            maxlength={255}
-                            autocomplete="family-name"
-                            disabled={invite.last_name !== null}
-                        />
-                    </div>
-                </div>
+                {/if}
                 {#if invite.birthday_tracked}
                     <BirthdayField
                         bind:value={birthday}
@@ -170,11 +183,29 @@
                         disabled={invite.birthday !== null}
                     />
                 {/if}
-                <NewPasswordFields bind:password bind:confirmPassword />
+                {#if invite.allow_passwords}
+                    <NewPasswordFields bind:password bind:confirmPassword />
+                {:else if !browserSupportsWebAuthn()}
+                    <p role="alert" class="text-sm text-danger">
+                        This browser does not support passkeys, open this link
+                        in another browser
+                    </p>
+                {/if}
             </div>
             <div class="mt-6">
-                <Button type="submit" class="w-full" {loading}>
-                    Create Account
+                <Button
+                    type="submit"
+                    class="w-full"
+                    {loading}
+                    disabled={!invite.allow_passwords &&
+                        !browserSupportsWebAuthn()}
+                >
+                    {#if invite.allow_passwords}
+                        Create Account
+                    {:else}
+                        <Icon icon="fingerprint" />
+                        Create Passkey
+                    {/if}
                 </Button>
             </div>
         </form>

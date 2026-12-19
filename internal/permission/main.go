@@ -15,6 +15,7 @@ var BuiltinPermissions = []PermissionDefinition{
 	PermissionEnrollMFA, PermissionDeleteMFA,
 	PermissionDeleteSessions, PermissionExportSelf, PermissionDeleteSelf,
 	PermissionBypassNoLogin,
+	PermissionBypassNoPassword,
 	PermissionAdminReadUsers, PermissionAdminWriteUsers, PermissionAdminDeleteUsers, PermissionAdminExportUsers, PermissionAdminSuspendUsers, PermissionAdminInviteUsers, PermissionAdminImportUsers, PermissionAdminImpersonateUsers, PermissionAdminRequirePasswordChange,
 	PermissionAdminReadRoles, PermissionAdminCreateRoles, PermissionAdminWriteRoles, PermissionAdminDeleteRoles,
 	PermissionAdminReadProviders, PermissionAdminCreateProviders, PermissionAdminWriteProviders, PermissionAdminDeleteProviders,

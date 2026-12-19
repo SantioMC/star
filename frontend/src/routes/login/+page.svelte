@@ -52,7 +52,13 @@
     let username = $state(reauthenticating ? knownUsername! : "");
     let password = $state("");
 
-    const passkeysEnabled = !reauthenticating && browserSupportsWebAuthn();
+    let allowPasswords = $state<boolean | null>(null);
+    let usePassword = $state(false);
+
+    const showPassword = $derived(!!allowPasswords || usePassword);
+    const passkeysEnabled = $derived(
+        browserSupportsWebAuthn() && (!reauthenticating || !allowPasswords),
+    );
 
     const heading = $derived.by(() => {
         switch (step.kind) {
@@ -114,7 +120,9 @@
         if (reauthenticating) {
             return {
                 title: "Confirm it's you",
-                description: "For your security, enter your password to continue",
+                description: showPassword
+                    ? "For your security, enter your password to continue"
+                    : "For your security, use your passkey to continue",
             };
         }
 
@@ -127,11 +135,17 @@
 
         return {
             title: "Login to your account",
-            description: "Enter your account details below to login to your account",
+            description: showPassword
+                ? "Enter your account details below to login to your account"
+                : "Use your passkey to login to your account",
         };
     });
 
     onMount(async () => {
+        star.getRegisterRequirements().then(
+            (value) => (allowPasswords = value?.allow_passwords ?? true),
+        );
+
         notice = localStorage.getItem("star-login-note");
         if (notice) localStorage.removeItem("star-login-note");
 
@@ -167,6 +181,7 @@
 
     $effect(() => {
         if (step.kind !== "credentials" || !passkeysEnabled) return;
+        if (!showPassword || reauthenticating) return;
 
         untrack(() => passkeyLogin(true));
         return () => WebAuthnAbortService.cancelCeremony();
@@ -278,7 +293,7 @@
         if (!autofill) loading = false;
 
         if (response === null) {
-            if (!autofill) passkeyLogin(true);
+            if (!autofill && showPassword) passkeyLogin(true);
             return;
         }
 
@@ -321,14 +336,20 @@
         </div>
     {/if}
 
-    {#if step.kind === "credentials"}
+    {#if step.kind === "credentials" && allowPasswords === null}
+        <div class="flex items-center justify-center h-40 w-full">
+            <Icon icon="loader-2" class="animate-spin text-3xl text-muted" />
+        </div>
+    {:else if step.kind === "credentials"}
         <form onsubmit={submitCredentials}>
             <CredentialsStep
                 bind:username
                 bind:password
                 {loading}
                 lockUsername={reauthenticating}
-                allowRegistration={!reauthenticating}
+                allowRegistration={!reauthenticating && !!allowPasswords}
+                {showPassword}
+                onusepassword={() => (usePassword = true)}
                 submitLabel={reauthenticating ? "Confirm" : "Login"}
                 {providers}
                 onpasskey={passkeysEnabled

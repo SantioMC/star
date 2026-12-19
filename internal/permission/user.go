@@ -77,6 +77,11 @@ var PermissionBypassNoLogin = PermissionDefinition{
 	Description: "Allows still logging in when logins are disabled",
 }
 
+var PermissionBypassNoPassword = PermissionDefinition{
+	Name:        "user:password:bypass",
+	Description: "Allows still using a password when passwords are disabled",
+}
+
 var PermissionExportSelf = PermissionDefinition{
 	Name:        "user:data:export",
 	Description: "Allows the user to export all of their personal data",

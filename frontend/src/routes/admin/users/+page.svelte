@@ -34,6 +34,7 @@
   let query = $state("");
   let type = $state<star.UserType | "">("");
   let sort = $state<star.UserSort>("role");
+  let signIn = $state<star.UserSignInFilter | "">("");
   let page = $state(1);
   let searchTask: ReturnType<typeof setTimeout> | null = null;
 
@@ -41,6 +42,14 @@
     { value: "", label: "All" },
     { value: "regular", label: "Regular Users" },
     { value: "service", label: "Service Accounts" },
+  ];
+
+  const signInOptions: SelectOption<star.UserSignInFilter | "">[] = [
+    { value: "", label: "Any Sign-in" },
+    { value: "no_passkey", label: "No Passkey" },
+    { value: "no_2fa", label: "No 2FA" },
+    { value: "unavailable", label: "Can't Sign In" },
+    { value: "provider", label: "Linked Provider" },
   ];
 
   const sortOptions: SelectOption<star.UserSort>[] = [
@@ -53,7 +62,7 @@
 
   const load = async () => {
     loaded = false;
-    users = await star.getAllUsers(page, query.trim(), type, sort);
+    users = await star.getAllUsers(page, query.trim(), type, sort, signIn);
     loaded = true;
   };
 
@@ -132,6 +141,12 @@
     class="sm:w-48"
   />
   <Select
+    bind:value={signIn}
+    options={signInOptions}
+    onchange={handleFilter}
+    class="sm:w-48"
+  />
+  <Select
     bind:value={sort}
     options={sortOptions}
     onchange={handleFilter}
@@ -148,6 +163,11 @@
           class="w-56 px-3 text-xs font-medium text-muted select-none max-sm:hidden"
         >
           Roles
+        </th>
+        <th
+          class="w-48 px-3 text-xs font-medium text-muted select-none max-lg:hidden"
+        >
+          Sign-in
         </th>
         <th
           class="w-28 px-3 text-xs font-medium text-muted select-none text-right max-sm:hidden"
@@ -221,6 +241,24 @@
               {/each}
             </div>
           </td>
+          <td class="px-3 max-lg:hidden">
+            {#if user.type === "service"}
+              <span class="text-xs text-muted">&ndash;</span>
+            {:else}
+              <div class="flex flex-wrap gap-1">
+                {#if user.two_factor}
+                  <Badge tone="success">2FA</Badge>
+                {:else}
+                  <Badge tone="warning">No 2FA</Badge>
+                {/if}
+                {#each user.providers as provider (provider.id)}
+                  <Badge>
+                    {provider.name}{provider.enabled ? "" : " (off)"}
+                  </Badge>
+                {/each}
+              </div>
+            {/if}
+          </td>
           <td
             class="px-3 text-right text-muted whitespace-nowrap max-sm:hidden"
           >
@@ -229,7 +267,7 @@
         </tr>
       {:else}
         <tr class="hover:bg-transparent">
-          <td colspan="3" class="py-10 text-center text-muted">
+          <td colspan="4" class="py-10 text-center text-muted">
             {#if !loaded}
               Loading users...
             {:else if query}

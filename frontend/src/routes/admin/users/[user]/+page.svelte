@@ -17,6 +17,7 @@
     import { formatTime } from "@/utils";
     import { onMount } from "svelte";
     import { toast } from "svelte-sonner";
+    import SignInCard from "./components/sign-in-card.svelte";
 
     const context = getResource<star.AdminUser>();
     const user = $derived(context.current);
@@ -246,6 +247,10 @@
             {/if}
         </form>
     </Card>
+
+    {#if user.type !== "service"}
+        <SignInCard {user} />
+    {/if}
 
     <Card
         title="Password"

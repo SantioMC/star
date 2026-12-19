@@ -39,10 +39,32 @@ func (sort UserSort) Valid() bool {
 	}
 }
 
+type UserSignIn string
+
+const (
+	UserSignInNoPasskey   UserSignIn = "no_passkey"
+	UserSignInNoTwoFactor UserSignIn = "no_2fa"
+	UserSignInUnavailable UserSignIn = "unavailable"
+	UserSignInProvider    UserSignIn = "provider"
+)
+
+func (signIn UserSignIn) Valid() bool {
+	switch signIn {
+	case "", UserSignInNoPasskey, UserSignInNoTwoFactor, UserSignInUnavailable, UserSignInProvider:
+		return true
+	default:
+		return false
+	}
+}
+
 type UserFilter struct {
-	Query string
-	Type  UserType
-	Sort  UserSort
+	Query  string
+	Type   UserType
+	Sort   UserSort
+	SignIn UserSignIn
+
+	AllowPasswords           bool
+	PasswordBypassPermission string
 }
 
 type User struct {
@@ -104,6 +126,37 @@ func (db *Database) GetUsers(ctx context.Context, filter UserFilter, page int, l
 			SELECT user_id FROM user_emails WHERE email ILIKE '%' || $1 || '%'
 		))
 		AND ($2 = '' OR users.type = $2)
+		AND CASE $6
+			WHEN 'no_passkey' THEN users.type = 'regular'
+				AND NOT EXISTS (SELECT 1 FROM passkeys WHERE user_id = users.id)
+			WHEN 'no_2fa' THEN users.type = 'regular'
+				AND NOT EXISTS (SELECT 1 FROM passkeys WHERE user_id = users.id)
+				AND NOT EXISTS (SELECT 1 FROM totp WHERE user_id = users.id AND verified)
+			WHEN 'provider' THEN EXISTS (
+				SELECT 1 FROM accounts WHERE user_id = users.id AND provider_id IS NOT NULL
+			)
+			WHEN 'unavailable' THEN users.type = 'regular'
+				AND NOT EXISTS (SELECT 1 FROM passkeys WHERE user_id = users.id)
+				AND NOT EXISTS (
+					SELECT 1 FROM accounts
+					JOIN providers ON providers.id = accounts.provider_id
+					WHERE accounts.user_id = users.id AND providers.enabled
+				)
+				AND NOT (
+					EXISTS (SELECT 1 FROM accounts WHERE user_id = users.id AND password IS NOT NULL)
+					AND ($7 OR EXISTS (
+						SELECT 1 FROM roles
+						JOIN permission_bindings ON permission_bindings.role_id = roles.id
+						JOIN permissions ON permissions.id = permission_bindings.permission_id
+						WHERE permissions.name = $8
+						AND (
+							(roles.name = $9 AND roles.internal)
+							OR roles.id IN (SELECT role_id FROM role_bindings WHERE user_id = users.id)
+						)
+					))
+				)
+			ELSE TRUE
+		END
 		ORDER BY
 			CASE WHEN $3 = 'role' THEN ranked.weight END DESC NULLS LAST,
 			CASE WHEN $3 = 'oldest' THEN users.created_at END,
@@ -112,6 +165,7 @@ func (db *Database) GetUsers(ctx context.Context, filter UserFilter, page int, l
 		LIMIT $4 OFFSET $5
 		`,
 		filter.Query, filter.Type, filter.Sort, limit, (page-1)*limit,
+		filter.SignIn, filter.AllowPasswords, filter.PasswordBypassPermission, DefaultRoleName,
 	)
 
 	if errors.Is(err, sql.ErrNoRows) {

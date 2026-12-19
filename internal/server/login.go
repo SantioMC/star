@@ -89,13 +89,20 @@ func loginUser(ctx fiber.Ctx) error {
 	}
 
 	account := star.Database.GetInternalAccountByUserID(ctx, user.ID)
-	if account == nil || account.Password == nil {
+	hasPassword := account != nil && account.Password != nil
+
+	if !hasPassword || !login.PasswordsAllowed(ctx, star, user.ID) {
 		if err := hasher.SimulateVerify(ctx, request.Password); err != nil {
 			return err
 		}
 
-		slog.Warn("login attempt failed", "reason", "no internal account")
-		audit.Log(ctx, audit.LoginFailed, audit.By(user), audit.With("reason", "no_password"))
+		reason := "no_password"
+		if hasPassword {
+			reason = "passwords_disabled"
+		}
+
+		slog.Warn("login attempt failed", "reason", reason)
+		audit.Log(ctx, audit.LoginFailed, audit.By(user), audit.With("reason", reason))
 		return fiber.NewError(401, "Invalid username or password")
 	}
 
@@ -645,7 +652,7 @@ func finishLogin(ctx fiber.Ctx, star *state.StarServer, user *database.User, acc
 	}
 
 	internal := star.Database.GetInternalAccountByUserID(ctx, user.ID)
-	if internal != nil && internal.PasswordChangeRequired {
+	if internal != nil && internal.PasswordChangeRequired && login.PasswordsAllowed(ctx, star, user.ID) {
 		return login.CreateRequirePasswordChangeStage(ctx, star, user, account)
 	}
 

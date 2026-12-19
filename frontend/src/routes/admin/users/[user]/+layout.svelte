@@ -45,6 +45,7 @@
     let newPassword = $state("");
     let confirmPassword = $state("");
     let savingPassword = $state(false);
+    let allowPasswords = $state(false);
 
     let deleteUserModal = $state<ConfirmModal>();
     let scheduleDeletionModal = $state<ConfirmModal>();
@@ -140,7 +141,14 @@
 
         const isService = user?.type === "service";
 
-        if (canWrite && manageable && !user?.invite && !isService) {
+        const canSetPassword =
+            allowPasswords &&
+            canWrite &&
+            manageable &&
+            !user?.invite &&
+            !isService;
+
+        if (canSetPassword) {
             items.push({
                 label: "Set password",
                 icon: "key",
@@ -150,6 +158,7 @@
         }
 
         const canSendPasswordReset =
+            allowPasswords &&
             canWrite &&
             manageable &&
             user?.has_password &&
@@ -166,6 +175,7 @@
         }
 
         const canRequirePasswordChange =
+            allowPasswords &&
             canWrite &&
             manageable &&
             user?.has_password &&
@@ -291,6 +301,10 @@
 
     onMount(async () => {
         if (!hasPermission("admin:user:read")) return goto("/");
+
+        star.getRegisterRequirements().then(
+            (value) => (allowPasswords = value?.allow_passwords ?? true),
+        );
 
         const data = await star.getUser(page.params.user!);
         if (!data) return goto("/admin/users");
@@ -671,7 +685,7 @@
         {#if user.type === "service"}
             <span class="text-foreground">{user.username}</span> will be able to
             sign in with any credentials on this account.
-            {#if !user.has_password}
+            {#if allowPasswords && !user.has_password}
                 They have no password yet, so set one after converting.
             {/if}
         {:else}

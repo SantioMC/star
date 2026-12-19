@@ -835,6 +835,13 @@ export const invalidateUserSession = async (
     .catch(orError);
 };
 
+export const getUserSignInMethods = async (userId: string) => {
+  return api
+    .get(`api/user/${encodeURIComponent(userId)}/sign-in-methods`)
+    .json<SignInMethods>()
+    .catch(orError);
+};
+
 export const getUserEmails = async (userId: string) => {
   return api
     .get(`api/user/${encodeURIComponent(userId)}/emails`)
@@ -902,6 +909,7 @@ export const getAllUsers = async (
   query: string = "",
   type: UserType | "" = "",
   sort: UserSort = "role",
+  signIn: UserSignInFilter | "" = "",
 ) => {
   const searchParams = new URLSearchParams();
   searchParams.set("page", page.toString());
@@ -913,6 +921,10 @@ export const getAllUsers = async (
 
   if (type) {
     searchParams.set("type", type);
+  }
+
+  if (signIn) {
+    searchParams.set("sign_in", signIn);
   }
 
   return api
@@ -1044,6 +1056,13 @@ export const lookupInvite = async (code: string) => {
   return api
     .post(`api/invite/lookup`, { json: { code } })
     .json<InviteDetails>()
+    .catch(orError);
+};
+
+export const enrollInvitePasskey = async (code: string) => {
+  return api
+    .post(`api/invite/passkey`, { json: { code } })
+    .json<PasskeyChallenge<PublicKeyCredentialCreationOptionsJSON>>()
     .catch(orError);
 };
 
@@ -1714,6 +1733,7 @@ export interface RegisterRequirements {
   username: UsernameRules;
   birthday_tracked: boolean;
   birthday_required: boolean;
+  allow_passwords: boolean;
 }
 
 export interface RegisterResponse {
@@ -1823,6 +1843,7 @@ export type CaptchaProvider = "disabled" | "turnstile";
 export interface ServerSettings {
   allow_registration: boolean;
   allow_logins: boolean;
+  allow_passwords: boolean;
   email_code_length: number;
   email_verification: boolean;
   email_domain_mode: EmailDomainMode;
@@ -1853,6 +1874,7 @@ export interface ServerSettings {
 export interface UpdateServerSettingsRequest {
   allow_registration?: boolean;
   allow_logins?: boolean;
+  allow_passwords?: boolean;
   email_code_length?: number;
   email_verification?: boolean;
   email_domain_mode?: EmailDomainMode;
@@ -2189,6 +2211,26 @@ export interface CreateServiceUserRequest {
   username: string;
 }
 
+export interface LinkedProvider {
+  id: string;
+  name: string;
+  enabled: boolean;
+  linked_at: string;
+}
+
+export interface SignInMethods {
+  passkeys: Passkey[];
+  totp: boolean;
+  backup_codes: number;
+  password_allowed: boolean;
+}
+
+export type UserSignInFilter =
+  | "no_passkey"
+  | "no_2fa"
+  | "unavailable"
+  | "provider";
+
 export interface AdminUser {
   id: string;
   username: string;
@@ -2207,6 +2249,8 @@ export interface AdminUser {
   has_password: boolean;
   password_algorithm: PasswordAlgorithm | null;
   password_change_required: boolean;
+  two_factor: boolean;
+  providers: LinkedProvider[];
   manageable: boolean;
   created_at: string;
 }
@@ -2335,12 +2379,15 @@ export interface InviteDetails {
   birthday: string | null;
   birthday_tracked: boolean;
   birthday_required: boolean;
+  allow_passwords: boolean;
   expires_at: string;
 }
 
 export interface AcceptInviteRequest {
   code: string;
-  password: string;
+  password?: string;
+  challenge?: string;
+  credential?: RegistrationResponseJSON;
   first_name?: string;
   last_name?: string;
   birthday?: string;
