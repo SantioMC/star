@@ -85,8 +85,22 @@ func (db *Database) GetUserByID(ctx context.Context, id string) *User {
 	return &user
 }
 
-func (db *Database) GetUsers(ctx context.Context, filter UserFilter, page int, limit int) []User {
-	users, err := list[User](
+func (db *Database) GetUsers(ctx context.Context, filter UserFilter, page int, limit int) ([]User, error) {
+	args := []any{filter.Type, filter.Sort, limit, (page - 1) * limit}
+	search := "TRUE"
+
+	if filter.Query != "" {
+		args = append(args, filter.Query)
+		search = `users.id IN (
+			SELECT id FROM users WHERE id = $5
+			UNION
+			SELECT id FROM users WHERE name ILIKE '%' || $5 || '%'
+			UNION
+			SELECT user_id FROM user_emails WHERE email ILIKE '%' || $5 || '%'
+		)`
+	}
+
+	return list[User](
 		ctx,
 		db,
 		db.DB(),
@@ -98,30 +112,17 @@ func (db *Database) GetUsers(ctx context.Context, filter UserFilter, page int, l
 			JOIN roles ON roles.id = role_bindings.role_id
 			GROUP BY role_bindings.user_id
 		) ranked ON ranked.user_id = users.id
-		WHERE ($1 = '' OR users.id IN (
-			SELECT id FROM users WHERE name ILIKE '%' || $1 || '%'
-			UNION
-			SELECT user_id FROM user_emails WHERE email ILIKE '%' || $1 || '%'
-		))
-		AND ($2 = '' OR users.type = $2)
+		WHERE `+search+`
+		AND ($1 = '' OR users.type = $1)
 		ORDER BY
-			CASE WHEN $3 = 'role' THEN ranked.weight END DESC NULLS LAST,
-			CASE WHEN $3 = 'oldest' THEN users.created_at END,
+			CASE WHEN $2 = 'role' THEN ranked.weight END DESC NULLS LAST,
+			CASE WHEN $2 = 'oldest' THEN users.created_at END,
 			users.created_at DESC,
 			users.id
-		LIMIT $4 OFFSET $5
+		LIMIT $3 OFFSET $4
 		`,
-		filter.Query, filter.Type, filter.Sort, limit, (page-1)*limit,
+		args...,
 	)
-
-	if errors.Is(err, sql.ErrNoRows) {
-		return []User{}
-	} else if err != nil {
-		slog.Error("failed to get users", "err", err)
-		return []User{}
-	}
-
-	return users
 }
 
 func (db *Database) GetUserByName(ctx context.Context, name string) *User {

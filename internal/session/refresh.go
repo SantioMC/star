@@ -20,10 +20,17 @@ func RefreshSession(
 	server *state.StarServer,
 	current *database.Session,
 	duration time.Duration,
+	sameHolder bool,
 ) (*database.Session, error) {
 	if current.Status != database.SessionStateActive {
-		RevokeReplayedSession(ctx, server, current)
-		return nil, ErrSessionRotated
+		successor := recoverLostRotation(ctx, server, current, sameHolder)
+		if successor == nil {
+			RevokeReplayedSession(ctx, server, current)
+			return nil, ErrSessionRotated
+		}
+
+		successor.Fingerprint = current.Fingerprint
+		current = successor
 	}
 
 	if current.ExpiresAt.Before(time.Now()) {
@@ -69,6 +76,24 @@ func RefreshSession(
 	}
 
 	return session, nil
+}
+
+func recoverLostRotation(
+	ctx fiber.Ctx,
+	server *state.StarServer,
+	rotated *database.Session,
+	sameHolder bool,
+) *database.Session {
+	if !sameHolder || time.Since(rotated.UpdatedAt) > 30*time.Second {
+		return nil
+	}
+
+	successor := server.Database.GetUnusedSuccessor(ctx, rotated)
+	if successor != nil {
+		slog.Info("recovered a refresh token lost in transit", "user", rotated.UserID, "family", rotated.FamilyID)
+	}
+
+	return successor
 }
 
 func RevokeReplayedSession(ctx fiber.Ctx, server *state.StarServer, current *database.Session) {

@@ -50,7 +50,10 @@ func applyAuditSearch(ctx fiber.Ctx, filter *database.AuditLogFilter, search str
 		return nil
 	}
 
-	matches, err := star.Database.FindUserIDs(ctx, search, 20)
+	lookup, cancel := request.Deadline(ctx)
+	defer cancel()
+
+	matches, err := star.Database.FindUserIDs(lookup, search, 20)
 	if err != nil {
 		return err
 	}

@@ -1,7 +1,9 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"log/slog"
@@ -38,6 +40,13 @@ func CreateServer(star *state.StarServer) (*fiber.App, error) {
 		ReadTimeout:        time.Second * 10,
 		WriteTimeout:       time.Second * 10,
 		IdleTimeout:        time.Second * 15,
+		ErrorHandler: func(ctx fiber.Ctx, err error) error {
+			if errors.Is(err, context.DeadlineExceeded) {
+				err = fiber.NewError(504, "The request took too long to complete")
+			}
+
+			return fiber.DefaultErrorHandler(ctx, err)
+		},
 	})
 
 	app.Hooks().OnPreStartupMessage(func(data *fiber.PreStartupMessageData) error {

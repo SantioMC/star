@@ -105,6 +105,10 @@ func (db *Database) openSession(ctx context.Context, options *sql.TxOptions) (*s
 		return nil, errors.Join(err, conn.Close())
 	}
 
+	if _, err := tx.ExecContext(ctx, `SET LOCAL statement_timeout = 0`); err != nil {
+		return nil, errors.Join(err, tx.Rollback(), conn.Close())
+	}
+
 	return &session{conn: conn, tx: tx}, nil
 }
 

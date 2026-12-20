@@ -445,7 +445,7 @@ export const register = async (data: RegisterRequest) => {
 
 export const refreshSession = async () => {
   return base
-    .post("api/user/session", { credentials: "include" })
+    .post("api/user/session", { credentials: "include", keepalive: true })
     .json<SessionRefreshResponse | LoginMfaResponse>()
     .catch(orError);
 };

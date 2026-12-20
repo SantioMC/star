@@ -685,7 +685,13 @@ func getAllUsers(ctx fiber.Ctx) error {
 		return fiber.NewError(400, "sort must be one of role, newest, or oldest")
 	}
 
-	users := star.Database.GetUsers(ctx, filter, page, limit)
+	search, cancel := request.Deadline(ctx)
+	defer cancel()
+
+	users, err := star.Database.GetUsers(search, filter, page, limit)
+	if err != nil {
+		return err
+	}
 
 	transformed := make([]transformer.AdminUser, len(users))
 	for idx := range users {

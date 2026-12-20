@@ -89,6 +89,39 @@ func (db *Database) GetSessionByFamily(ctx context.Context, familyID string) *Se
 	return &session
 }
 
+func (db *Database) GetUnusedSuccessor(ctx context.Context, rotated *Session) *Session {
+	session, err := one[Session](
+		ctx,
+		db,
+		db.DB(),
+		`
+		SELECT * FROM sessions
+		WHERE family_id = $1 AND status = $2 AND NOT EXISTS (
+			SELECT 1 FROM sessions WHERE family_id = $1 AND status = $3 AND updated_at > $4
+		)
+		LIMIT 1
+		`,
+		rotated.FamilyID,
+		SessionStateActive,
+		SessionStateRotated,
+		rotated.UpdatedAt,
+	)
+
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	} else if err != nil {
+		slog.Error("failed to get unused session successor", "err", err)
+		return nil
+	}
+
+	if err := db.decryptSession(&session); err != nil {
+		slog.Error("failed to decrypt session ip address", "err", err)
+		return nil
+	}
+
+	return &session
+}
+
 func (db *Database) GetUserSessions(ctx context.Context, userId string) []Session {
 	sessions, err := list[Session](
 		ctx,

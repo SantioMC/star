@@ -2,7 +2,6 @@ package oauth
 
 import (
 	"errors"
-	"log/slog"
 	"net/url"
 	"slices"
 	"strings"
@@ -42,13 +41,6 @@ func refreshTokenGrant(ctx fiber.Ctx, form url.Values, application *database.App
 
 	if application == nil && sessionApp.Kind == database.ApplicationKindConfidential {
 		return invalidClient(ctx, false, "Confidential clients must authenticate")
-	}
-
-	if current.Status != database.SessionStateActive {
-		slog.Warn("refresh token replay detected", "session", current.ID, "user", current.UserID)
-		session.RevokeReplayedSession(ctx, star, current)
-
-		return writeTokenError(ctx, 400, Oauth2ErrorInvalidGrant, "This refresh token has been rotated")
 	}
 
 	if current.ExpiresAt.Before(time.Now()) {
@@ -94,7 +86,8 @@ func refreshTokenGrant(ctx fiber.Ctx, form url.Values, application *database.App
 		return writeTokenError(ctx, 400, Oauth2ErrorInvalidGrant, "This refresh token has been revoked")
 	}
 
-	refreshed, err := session.RefreshSession(ctx, star, current, sessionApp.SessionDuration.Duration())
+	authenticatedClient := application != nil && application.Kind == database.ApplicationKindConfidential
+	refreshed, err := session.RefreshSession(ctx, star, current, sessionApp.SessionDuration.Duration(), authenticatedClient)
 	if errors.Is(err, session.ErrSessionRotated) {
 		return writeTokenError(ctx, 400, Oauth2ErrorInvalidGrant, "This refresh token has been rotated")
 	} else if errors.Is(err, session.ErrSessionExpired) {

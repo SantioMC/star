@@ -157,10 +157,11 @@ func refreshUserSession(ctx fiber.Ctx) error {
 		return reverifySession(ctx, star, current, user)
 	}
 
+	sameBrowser := current.Matches(fingerprint)
 	current.Fingerprint = database.FingerprintOf(fingerprint)
 	defaultApp := star.DefaultApp.Load()
 
-	refreshed, err := session.RefreshSession(ctx, star, current, defaultApp.SessionDuration.Duration())
+	refreshed, err := session.RefreshSession(ctx, star, current, defaultApp.SessionDuration.Duration(), sameBrowser)
 
 	// we really gotta do something better for this man
 	if errors.Is(err, session.ErrSessionRotated) || errors.Is(err, session.ErrSessionExpired) || errors.Is(err, session.ErrUserSuspended) || errors.Is(err, session.ErrUserPendingDeletion) || errors.Is(err, session.ErrUserUnderReview) || errors.Is(err, session.ErrServiceAccount) || errors.Is(err, birthday.ErrAgeRestricted) {

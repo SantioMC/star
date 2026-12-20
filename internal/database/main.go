@@ -48,6 +48,10 @@ func Connect(ctx context.Context, config *config.Config) (*Database, error) {
 	cfg.MinConns = 5
 	cfg.MaxConnLifetime = time.Minute * 5
 
+	if _, ok := cfg.ConnConfig.RuntimeParams["statement_timeout"]; !ok {
+		cfg.ConnConfig.RuntimeParams["statement_timeout"] = "30s"
+	}
+
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		return nil, fmt.Errorf("failed to connect to database: %w", err)
@@ -80,7 +84,10 @@ func openMigrations(pool *Database) (*sql.DB, error) {
 		return nil, err
 	}
 
-	return sql.OpenDB(stdlib.GetPoolConnector(pool.pool)), nil
+	config := pool.pool.Config().ConnConfig.Copy()
+	config.RuntimeParams["statement_timeout"] = "0"
+
+	return stdlib.OpenDB(*config), nil
 }
 
 func (db *Database) hasPendingMigrations() (bool, error) {
