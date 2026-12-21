@@ -3,6 +3,7 @@ package database
 import "github.com/tubblelive/star/internal/fingerprint"
 
 type Fingerprint struct {
+	FingerprintVersion      *int    `json:"fingerprint_version" db:"fingerprint_version"`
 	FingerprintStable       *string `json:"fingerprint_stable" db:"fingerprint_stable"`
 	FingerprintCrossBrowser *string `json:"fingerprint_cross_browser" db:"fingerprint_cross_browser"`
 	FingerprintFull         *string `json:"fingerprint_full" db:"fingerprint_full"`
@@ -14,6 +15,7 @@ func FingerprintOf(result *fingerprint.Result) Fingerprint {
 	}
 
 	fingerprint := Fingerprint{
+		FingerprintVersion:      &result.Version,
 		FingerprintCrossBrowser: &result.IDs.CrossBrowser,
 		FingerprintFull:         &result.IDs.Full,
 	}
@@ -26,5 +28,13 @@ func FingerprintOf(result *fingerprint.Result) Fingerprint {
 }
 
 func (f Fingerprint) Matches(result *fingerprint.Result) bool {
-	return f.FingerprintStable != nil && result != nil && *f.FingerprintStable == result.IDs.Stable
+	if f.FingerprintStable == nil || f.FingerprintVersion == nil || result == nil {
+		return false
+	}
+
+	return *f.FingerprintVersion == result.Version && *f.FingerprintStable == result.IDs.Stable
+}
+
+func (f Fingerprint) Newer() bool {
+	return f.FingerprintVersion != nil && *f.FingerprintVersion > fingerprint.Version
 }

@@ -141,6 +141,10 @@ func (entry *record) attachFingerprint(ctx fiber.Ctx) {
 	if result.Risk.Flagged() {
 		entry.set("risk", result.Risk)
 	}
+
+	if entry.Action == string(SessionStart) || entry.Action == string(SessionReverify) {
+		entry.set("fingerprint_components", result.Components)
+	}
 }
 
 func (entry *record) set(key string, value any) {

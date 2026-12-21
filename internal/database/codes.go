@@ -99,8 +99,8 @@ func (db *Database) CreateAuthorizationCode(ctx context.Context, code *Authoriza
 		INSERT INTO authorization_codes (
 			id, user_id, application_id, code, redirect_uri, scopes, state, nonce,
 			code_challenge, code_challenge_method, authenticated_at, created_at, expires_at, redeemed_at, impersonator_id,
-			fingerprint_stable, fingerprint_cross_browser, fingerprint_full
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
+			fingerprint_stable, fingerprint_cross_browser, fingerprint_full, fingerprint_version
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
 		`,
 		code.ID,
 		code.UserID,
@@ -120,6 +120,7 @@ func (db *Database) CreateAuthorizationCode(ctx context.Context, code *Authoriza
 		code.FingerprintStable,
 		code.FingerprintCrossBrowser,
 		code.FingerprintFull,
+		code.FingerprintVersion,
 	)
 }
 

@@ -141,25 +141,39 @@ const lockedRefresh = async (): Promise<string | null> => {
   return await navigator.locks.request("star-session", requestAccessToken);
 };
 
+const refreshIdentifiedSession = async () => {
+  const result = await star.refreshSession();
+  if (!("error" in result) || result.status !== 428) return result;
+
+  star.resetFingerprint();
+  return star.refreshSession();
+};
+
+const currentPath = () =>
+  location.pathname === "/login" ? "/" : location.pathname + location.search;
+
 const requestAccessToken = async (): Promise<string | null> => {
   try {
-    const result = await star.refreshSession();
+    const result = await refreshIdentifiedSession();
     if ("error" in result) {
       console.error(`Failed to refresh access token: ${result.message}`);
-      if (result.status !== 428) clearSession();
+      clearSession();
+
+      if (result.status === 428) {
+        localStorage.setItem(
+          "star-login-note",
+          "Your browser could not be identified, please sign in again",
+        );
+        requestLogin({ returnTo: currentPath() });
+      }
 
       return null;
     }
 
     if ("flow" in result) {
-      const returnTo =
-        location.pathname === "/login"
-          ? "/"
-          : location.pathname + location.search;
-
       clearSession();
       sessionStorage.setItem("star-verification", JSON.stringify(result));
-      requestLogin({ returnTo, reason: "verify" });
+      requestLogin({ returnTo: currentPath(), reason: "verify" });
 
       return null;
     }

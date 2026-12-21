@@ -127,12 +127,10 @@ let fingerprint: Promise<FingerprintToken> | null = null;
 const issueFingerprint = async (): Promise<FingerprintToken> => {
   const payload = await (fingerprintPayload ??= collect()).catch(() => null);
   const interrupted =
-    !payload ||
+    !!payload &&
     Object.values(payload.signals).some(
       (signal) => signal.status === "timeout",
     );
-
-  if (interrupted) fingerprintPayload = null;
 
   const response = payload
     ? await ky
@@ -145,10 +143,18 @@ const issueFingerprint = async (): Promise<FingerprintToken> => {
         .catch(() => null)
     : null;
 
+  const unidentified = interrupted || !response?.stable;
+  if (unidentified) fingerprintPayload = null;
+
   if (!response) return { token: null, expiresAt: Date.now() + 10_000 };
 
-  const lifetime = interrupted ? 10 : response.expires_in - 60;
+  const lifetime = unidentified ? 10 : response.expires_in - 60;
   return { token: response.token, expiresAt: Date.now() + lifetime * 1000 };
+};
+
+export const resetFingerprint = () => {
+  fingerprintPayload = null;
+  fingerprint = null;
 };
 
 const getFingerprint = async (): Promise<string | null> => {
@@ -194,14 +200,21 @@ export const api = base.extend({
           request.headers.has("Authorization") &&
           response.headers.has("WWW-Authenticate");
 
-        if (!rejected) return response;
+        const unidentified =
+          response.status === 428 &&
+          response.headers.has("X-Star-Fingerprint-Required");
+
+        if (!rejected && !unidentified) return response;
+        if (unidentified) resetFingerprint();
 
         const refreshed = await refreshAccessToken();
         if (!refreshed) return response;
 
-        return ky(request, {
-          headers: { Authorization: `Bearer ${refreshed}` },
-        });
+        const value = await getFingerprint();
+        const headers = new Headers({ Authorization: `Bearer ${refreshed}` });
+        if (value) headers.set("X-Star-Fingerprint", value);
+
+        return ky(request, { headers });
       },
     ],
   },
@@ -1943,6 +1956,7 @@ export interface SessionRefreshResponse {
 export interface FingerprintResponse {
   token: string;
   expires_in: number;
+  stable: boolean;
 }
 
 export interface LoginMfaResponse {

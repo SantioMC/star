@@ -68,8 +68,8 @@ func (db *Database) CreateAuditLog(ctx context.Context, log *AuditLog) error {
 		INSERT INTO audit_logs (
 			id, action, actor_id, actor_name, target_type, target_id, target_name,
 			application_id, provider_id, ip_address, ip_hash, user_agent, metadata, created_at,
-			fingerprint_stable, fingerprint_cross_browser, fingerprint_full
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+			fingerprint_stable, fingerprint_cross_browser, fingerprint_full, fingerprint_version
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
 		`,
 		log.ID,
 		log.Action,
@@ -88,6 +88,7 @@ func (db *Database) CreateAuditLog(ctx context.Context, log *AuditLog) error {
 		log.FingerprintStable,
 		log.FingerprintCrossBrowser,
 		log.FingerprintFull,
+		log.FingerprintVersion,
 	)
 
 	return duplicate(err)

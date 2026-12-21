@@ -171,8 +171,8 @@ func (db *Database) ApproveDeviceAuthorization(ctx context.Context, id string, u
 		`
 		UPDATE device_authorizations
 		SET status = $1, user_id = $2, scopes = $3, authenticated_at = $4,
-			fingerprint_stable = $5, fingerprint_cross_browser = $6, fingerprint_full = $7
-		WHERE status = $8 AND expires_at > $9 AND id = ANY($10)
+			fingerprint_stable = $5, fingerprint_cross_browser = $6, fingerprint_full = $7, fingerprint_version = $8
+		WHERE status = $9 AND expires_at > $10 AND id = ANY($11)
 		`,
 		DeviceAuthorizationApproved,
 		userID,
@@ -181,6 +181,7 @@ func (db *Database) ApproveDeviceAuthorization(ctx context.Context, id string, u
 		fingerprint.FingerprintStable,
 		fingerprint.FingerprintCrossBrowser,
 		fingerprint.FingerprintFull,
+		fingerprint.FingerprintVersion,
 		DeviceAuthorizationPending,
 		time.Now(),
 	)

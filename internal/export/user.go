@@ -204,6 +204,8 @@ func auditLog(record database.AuditLog, userID string) AuditLog {
 
 	delete(log.Metadata, "risk")
 	delete(log.Metadata, "previous_fingerprint")
+	delete(log.Metadata, "previous_fingerprint_version")
+	delete(log.Metadata, "fingerprint_components")
 
 	if record.ActorID != nil && *record.ActorID == userID {
 		log.Actor = "you"

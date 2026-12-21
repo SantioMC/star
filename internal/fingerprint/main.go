@@ -9,8 +9,10 @@ import (
 )
 
 type Result struct {
-	IDs  IDs  `json:"ids"`
-	Risk Risk `json:"risk"`
+	Version    int               `json:"version"`
+	IDs        IDs               `json:"ids"`
+	Risk       Risk              `json:"risk"`
+	Components map[string]string `json:"components,omitempty"`
 }
 
 type Service struct {
@@ -61,19 +63,23 @@ func (s *Service) Analyze(payload Payload, request Request) Result {
 	}
 
 	interrupted := slices.ContainsFunc(
-		[]string{"navigator", "webgl", "webgl_render", "math", "engine", "architecture", "fonts", "ua_data"},
+		[]string{"navigator", "webgl", "webgl_render", "math", "engine", "architecture", "fonts"},
 		func(name string) bool {
-			status := payload.Signals[name].Status
-			return status == StatusTimeout || status == StatusError
+			return payload.Signals[name].Status == StatusTimeout
 		},
 	)
 
+	var components map[string]string
 	if !interrupted {
-		ids.Stable = digest("stable", stableComponents(values))
+		stable := stableComponents(values)
+		ids.Stable = digest("stable", stable)
+		components = componentDigests(stable)
 	}
 
 	return Result{
-		IDs: ids,
+		Version:    Version,
+		IDs:        ids,
+		Components: components,
 		Risk: Risk{
 			Bot:         score(automation),
 			Spoofing:    score(inconsistencies),

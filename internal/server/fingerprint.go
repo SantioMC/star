@@ -37,5 +37,6 @@ func issueFingerprint(ctx fiber.Ctx) error {
 	return ctx.JSON(types.FingerprintResponse{
 		Token:     token,
 		ExpiresIn: int64(time.Until(expiresAt).Seconds()),
+		Stable:    result.IDs.Stable != "",
 	})
 }

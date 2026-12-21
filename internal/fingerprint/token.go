@@ -40,7 +40,7 @@ func (s *Service) Parse(token string) (*Result, error) {
 		return nil, ErrInvalidToken
 	}
 
-	if time.Now().Unix() >= parsed.ExpiresAt {
+	if time.Now().Unix() >= parsed.ExpiresAt || parsed.Version != Version {
 		return nil, ErrInvalidToken
 	}
 

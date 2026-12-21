@@ -151,8 +151,8 @@ func refreshUserSession(ctx fiber.Ctx) error {
 	fingerprint := request.GetFingerprint(ctx)
 	enforced := current.Status == database.SessionStateActive && current.ExpiresAt.After(time.Now()) && current.FingerprintStable != nil
 
-	if enforced && (fingerprint == nil || fingerprint.IDs.Stable == "") {
-		return fiber.NewError(428, "Your browser could not be identified, please try again")
+	if enforced && (fingerprint == nil || fingerprint.IDs.Stable == "" || current.Newer()) {
+		return middleware.Unidentified(ctx)
 	} else if enforced && !current.Matches(fingerprint) {
 		return reverifySession(ctx, star, current, user)
 	}
@@ -202,6 +202,7 @@ func reverifySession(ctx fiber.Ctx, star *state.StarServer, current *database.Se
 		audit.ByID(current.UserID),
 		audit.With("session", current.FamilyID),
 		audit.Private("previous_fingerprint", current.FingerprintStable),
+		audit.Private("previous_fingerprint_version", current.FingerprintVersion),
 	)
 
 	factors, err := mfa.GetMFA(ctx, star, user.ID)

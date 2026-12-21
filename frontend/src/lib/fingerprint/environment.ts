@@ -1,5 +1,6 @@
 import { firefox } from "./graphics";
-import type { Collector, Outcome } from "./types";
+import { hash } from "./hash";
+import type { Collector } from "./types";
 
 type UserAgentData = {
   brands: { brand: string; version: string }[];
@@ -417,13 +418,11 @@ export const environment: Record<string, Collector> = {
       )
       .sort();
 
-    if (context.brave) {
-      return {
-        value,
-        status: "noised",
-      };
-    }
+    if (value.length === 0) return { value: null };
 
-    return { value: value.length > 0 ? value : null };
+    const digest = { count: value.length, voices: hash(value.join("\n")) };
+    return context.brave
+      ? { value: digest, status: "noised" }
+      : { value: digest };
   },
 };

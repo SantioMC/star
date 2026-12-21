@@ -180,6 +180,10 @@ func platformName(navigator any) string {
 		return "iOS"
 	}
 
+	if family == "android" || family == "linux" && touchPoints > 1 {
+		return "Android"
+	}
+
 	return platform
 }
 

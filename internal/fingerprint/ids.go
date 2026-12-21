@@ -4,7 +4,10 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 )
+
+const Version = 1
 
 type IDs struct {
 	Stable       string `json:"stable"`
@@ -14,7 +17,7 @@ type IDs struct {
 
 func digest(kind string, value any) string {
 	encoded, _ := json.Marshal(value)
-	sum := sha256.Sum256(append([]byte("star/fingerprint/v1/"+kind+":"), encoded...))
+	sum := sha256.Sum256(append(fmt.Appendf(nil, "star/fingerprint/v%d/%s:", Version, kind), encoded...))
 
 	return hex.EncodeToString(sum[:16])
 }
@@ -54,8 +57,24 @@ func stableComponents(values map[string]any) map[string]any {
 		"engine":       values["engine"],
 		"architecture": values["architecture"],
 		"fonts":        values["fonts"],
-		"ua_data":      field(values["ua_data"], "model"),
 	})
+}
+
+func componentDigests(components map[string]any) map[string]string {
+	digests := map[string]string{}
+	for name, value := range components {
+		nested, ok := value.(map[string]any)
+		if !ok {
+			digests[name] = digest("component", value)[:8]
+			continue
+		}
+
+		for key, inner := range nested {
+			digests[name+"."+key] = digest("component", inner)[:8]
+		}
+	}
+
+	return digests
 }
 
 func crossBrowserComponents(values map[string]any) map[string]any {

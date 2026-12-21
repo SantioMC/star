@@ -136,7 +136,7 @@
         );
 
         if ("error" in authCode) {
-            if (authCode.message === "Forbidden") {
+            if (authCode.message === "Forbidden" || !isLoggedIn()) {
                 return signIn();
             }
 

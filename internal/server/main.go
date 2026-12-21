@@ -73,6 +73,7 @@ func CreateServer(star *state.StarServer) (*fiber.App, error) {
 		},
 		ExposeHeaders: []string{
 			fiber.HeaderWWWAuthenticate,
+			"x-star-fingerprint-required",
 		},
 		AllowCredentials: true,
 		AllowMethods: []string{
