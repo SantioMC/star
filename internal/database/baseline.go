@@ -26,12 +26,14 @@ type TamperedRecords map[string]map[string]bool
 
 type IntegrityPreflight struct {
 	tampered TamperedRecords
+	since    *uint32
 }
 
 type tablePlan struct {
 	resignAll  bool
 	oldColumns []string
 	tampered   map[string]bool
+	since      *uint32
 }
 
 type sealedTable struct {
@@ -220,7 +222,7 @@ func baselineTable[E any, T sealable[E]](ctx context.Context, db *Database, plan
 	keys := db.config.Keys
 	resealed := 0
 
-	err := eachBatch[E, T](ctx, db, nil, func(rows []E) error {
+	err := eachBatch[E, T](ctx, db, plan.since, func(rows []E) error {
 		stale := []E{}
 
 		for idx := range rows {
@@ -465,6 +467,12 @@ func (db *Database) PrepareIntegrity(ctx context.Context) (*IntegrityPreflight, 
 		return nil, err
 	}
 
+	watermark, err := db.currentWatermark(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	preflight.since = &watermark
 	return preflight, nil
 }
 
@@ -624,6 +632,10 @@ func (db *Database) EnsureIntegrity(ctx context.Context, migrated bool, prefligh
 			}
 		case valid && migrated:
 			plan.tampered = preflight.tampered[table.name]
+
+			if len(db.config.Keys.Previous) == 0 {
+				plan.since = preflight.since
+			}
 		}
 
 		idle := !plan.resignAll && plan.oldColumns == nil && plan.tampered == nil
