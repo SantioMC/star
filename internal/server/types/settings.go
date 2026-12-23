@@ -23,6 +23,7 @@ type UpdateUsernameSettingsRequest struct {
 type UpdateSettingsRequest struct {
 	AllowRegistration      *bool                          `json:"allow_registration" validate:"omitempty"`
 	AllowLogins            *bool                          `json:"allow_logins" validate:"omitempty"`
+	AllowPasswords         *bool                          `json:"allow_passwords" validate:"omitempty"`
 	EmailCodeLength        *int                           `json:"email_code_length" validate:"omitempty,min=6,max=12"`
 	EmailVerification      *bool                          `json:"email_verification" validate:"omitempty"`
 	EmailDomainMode        *string                        `json:"email_domain_mode" validate:"omitempty,oneof=disabled whitelist blacklist"`

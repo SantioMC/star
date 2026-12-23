@@ -53,6 +53,26 @@ func FinishRegistration(
 	name string,
 	response []byte,
 ) (*database.Passkey, error) {
+	passkey, err := VerifyRegistration(ctx, star, account, token, name, response)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := star.Database.CreatePasskey(ctx, passkey); err != nil {
+		return nil, err
+	}
+
+	return passkey, nil
+}
+
+func VerifyRegistration(
+	ctx context.Context,
+	star *state.StarServer,
+	account *database.User,
+	token string,
+	name string,
+	response []byte,
+) (*database.Passkey, error) {
 	challenge, err := star.Database.ConsumePasskeyChallenge(ctx, token, database.PasskeyChallengeRegister)
 	if err != nil {
 		return nil, err
@@ -77,18 +97,12 @@ func FinishRegistration(
 		return nil, ErrVerificationFailed
 	}
 
-	passkey := &database.Passkey{
+	return &database.Passkey{
 		ID:           database.CreateID(database.PasskeyKey),
 		UserID:       account.ID,
 		Name:         name,
 		CredentialID: credential.ID,
 		Credential:   models.JSONData[webauthn.Credential]{Data: *credential},
 		CreatedAt:    time.Now(),
-	}
-
-	if err := star.Database.CreatePasskey(ctx, passkey); err != nil {
-		return nil, err
-	}
-
-	return passkey, nil
+	}, nil
 }

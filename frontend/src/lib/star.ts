@@ -1060,6 +1060,13 @@ export const lookupInvite = async (code: string) => {
     .catch(orError);
 };
 
+export const enrollInvitePasskey = async (code: string) => {
+  return api
+    .post(`api/invite/passkey`, { json: { code } })
+    .json<PasskeyChallenge<PublicKeyCredentialCreationOptionsJSON>>()
+    .catch(orError);
+};
+
 export const acceptInvite = async (data: AcceptInviteRequest) => {
   return api
     .post(`api/invite/accept`, { json: data })
@@ -1727,6 +1734,7 @@ export interface RegisterRequirements {
   username: UsernameRules;
   birthday_tracked: boolean;
   birthday_required: boolean;
+  allow_passwords: boolean;
 }
 
 export interface RegisterResponse {
@@ -1836,6 +1844,7 @@ export type CaptchaProvider = "disabled" | "turnstile";
 export interface ServerSettings {
   allow_registration: boolean;
   allow_logins: boolean;
+  allow_passwords: boolean;
   email_code_length: number;
   email_verification: boolean;
   email_domain_mode: EmailDomainMode;
@@ -1866,6 +1875,7 @@ export interface ServerSettings {
 export interface UpdateServerSettingsRequest {
   allow_registration?: boolean;
   allow_logins?: boolean;
+  allow_passwords?: boolean;
   email_code_length?: number;
   email_verification?: boolean;
   email_domain_mode?: EmailDomainMode;
@@ -2349,12 +2359,15 @@ export interface InviteDetails {
   birthday: string | null;
   birthday_tracked: boolean;
   birthday_required: boolean;
+  allow_passwords: boolean;
   expires_at: string;
 }
 
 export interface AcceptInviteRequest {
   code: string;
-  password: string;
+  password?: string;
+  challenge?: string;
+  credential?: RegistrationResponseJSON;
   first_name?: string;
   last_name?: string;
   birthday?: string;

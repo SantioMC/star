@@ -11,6 +11,7 @@ import (
 type AdminSettings struct {
 	AllowRegistration      bool                       `json:"allow_registration"`
 	AllowLogins            bool                       `json:"allow_logins"`
+	AllowPasswords         bool                       `json:"allow_passwords"`
 	EmailCodeLength        int                        `json:"email_code_length"`
 	EmailVerification      bool                       `json:"email_verification"`
 	EmailDomainMode        email.DomainMode           `json:"email_domain_mode"`
@@ -42,6 +43,7 @@ func TransformSettings(settings database.Settings) AdminSettings {
 	return AdminSettings{
 		AllowRegistration:      settings.AllowRegistration,
 		AllowLogins:            settings.AllowLogins,
+		AllowPasswords:         settings.AllowPasswords,
 		EmailCodeLength:        settings.EmailCodeLength,
 		EmailVerification:      settings.EmailVerification,
 		EmailDomainMode:        settings.EmailDomainMode,

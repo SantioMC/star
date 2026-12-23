@@ -24,6 +24,7 @@ type Settings struct {
 	ID                     int                       `json:"id"`
 	AllowRegistration      bool                      `json:"allow_registration" db:"allow_registration"`
 	AllowLogins            bool                      `json:"allow_logins" db:"allow_logins"`
+	AllowPasswords         bool                      `json:"allow_passwords" db:"allow_passwords"`
 	EmailCodeLength        int                       `json:"email_code_length" db:"email_code_length"`
 	EmailVerification      bool                      `json:"email_verification" db:"email_verification"`
 	EmailDomainMode        email.DomainMode          `json:"email_domain_mode" db:"email_domain_mode"`
@@ -60,6 +61,7 @@ func LockedDownSettings() *Settings {
 	return &Settings{
 		ID:                     1,
 		AllowLogins:            true,
+		AllowPasswords:         true,
 		EmailCodeLength:        8,
 		EmailVerification:      true,
 		EmailDomainMode:        email.DomainModeDisabled,
@@ -223,8 +225,8 @@ func (db *Database) UpdateSettings(ctx context.Context, settings *Settings) erro
 			captcha_provider = $20, turnstile_site_key = $21, turnstile_secret_key = $22,
 			lockout_threshold = $23, lockout_window_minutes = $24, lockout_duration_minutes = $25,
 			require_admin_mfa = $26, username_settings = $27, allow_account_deletion = $28,
-			deletion_email_confirmation = $29
-		WHERE id::text = ANY($30)
+			deletion_email_confirmation = $29, allow_passwords = $30
+		WHERE id::text = ANY($31)
 		`,
 		encrypted.AllowRegistration,
 		encrypted.AllowLogins,
@@ -255,6 +257,7 @@ func (db *Database) UpdateSettings(ctx context.Context, settings *Settings) erro
 		encrypted.UsernameSettings,
 		encrypted.AllowAccountDeletion,
 		encrypted.DeletionConfirmation,
+		encrypted.AllowPasswords,
 	)
 
 	if err != nil || updated > 0 {
