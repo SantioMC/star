@@ -207,7 +207,7 @@ func (db *Database) GetDeletionRequestByToken(ctx context.Context, token string)
 }
 
 func (db *Database) IssueDeletionRequest(ctx context.Context, request *DeletionRequest) (bool, error) {
-	return issueUserToken[DeletionRequest](ctx, db, request.ID, request.UserID, request.Token, request.ExpiresAt, request.CreatedAt)
+	return issueUserToken[DeletionRequest](ctx, db, db.DB(), request.ID, request.UserID, request.Token, request.ExpiresAt, request.CreatedAt)
 }
 
 func (db *Database) ConfirmDeletionRequest(ctx context.Context, request *DeletionRequest, deletion *UserDeletion) (bool, error) {

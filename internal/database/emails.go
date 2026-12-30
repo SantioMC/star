@@ -196,6 +196,74 @@ func (db *Database) deletePendingEmails(ctx context.Context, execer sqlx.ExtCont
 	return err
 }
 
+func (db *Database) GetPasswordResetEmails(ctx context.Context, address string) []UserEmail {
+	emails, err := list[UserEmail](
+		ctx,
+		db,
+		db.DB(),
+		`
+		SELECT * FROM user_emails candidate
+		WHERE LOWER(candidate.email) = LOWER($1) AND (
+			candidate.verified = TRUE OR NOT EXISTS (
+				SELECT 1 FROM user_emails established
+				WHERE established.verified = TRUE
+				AND (established.user_id = candidate.user_id OR LOWER(established.email) = LOWER($1))
+			)
+		)
+		ORDER BY candidate.verified DESC, candidate.created_at, candidate.id
+		LIMIT 10
+		`,
+		address,
+	)
+
+	if err != nil {
+		slog.Error("failed to get password reset emails", "err", err)
+		return []UserEmail{}
+	}
+
+	return emails
+}
+
+func (db *Database) verifyResetEmail(ctx context.Context, tx sqlx.ExtContext, userID string, emailID string) error {
+	pending, err := one[UserEmail](
+		ctx,
+		db,
+		tx,
+		`SELECT * FROM user_emails WHERE id = $1 AND user_id = $2 AND verified = FALSE FOR UPDATE`,
+		emailID,
+		userID,
+	)
+
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+
+	verified, err := sealedUpdate[UserEmail](
+		ctx,
+		db,
+		tx,
+		[]string{pending.ID},
+		`
+		UPDATE user_emails
+		SET verified = TRUE, code_expires_at = NULL
+		WHERE NOT EXISTS (
+			SELECT 1 FROM user_emails
+			WHERE verified = TRUE AND (LOWER(email) = LOWER($1) OR user_id = $2)
+		) AND id = ANY($3)
+		`,
+		pending.Email,
+		userID,
+	)
+
+	if err != nil || verified == 0 {
+		return err
+	}
+
+	return db.deletePendingEmails(ctx, tx, pending.ID, pending.Email)
+}
+
 func (db *Database) ResetEmailCode(ctx context.Context, id string, code string) (bool, error) {
 	updated, err := sealedUpdate[UserEmail](
 		ctx,

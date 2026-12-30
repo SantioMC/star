@@ -198,26 +198,42 @@
         resolve("/admin/users/[user]", { user: $user?.id ?? "" }),
     );
 
-    const menuItems: MenuItem[] = $derived(
-        canExport
+    const copyIdentifier = async () => {
+        const identifier = $user?.id ?? "";
+
+        try {
+            await navigator.clipboard.writeText(identifier);
+            toast.success("User identifier copied to clipboard");
+        } catch {
+            toast.error("Failed to copy user identifier");
+        }
+    };
+
+    const menuItems: MenuItem[] = $derived([
+        {
+            label: "Copy user identifier",
+            icon: "copy",
+            onclick: copyIdentifier,
+        },
+        ...(canViewAdmin
             ? [
-                  ...(canViewAdmin
-                      ? [
-                            {
-                                label: "View admin page",
-                                icon: "external-link",
-                                onclick: () => goto(adminPage),
-                            },
-                        ]
-                      : []),
+                  {
+                      label: "View admin page",
+                      icon: "external-link",
+                      onclick: () => goto(adminPage),
+                  },
+              ]
+            : []),
+        ...(canExport
+            ? [
                   {
                       label: "Export my data",
                       icon: "download",
                       onclick: exportData,
                   },
               ]
-            : [],
-    );
+            : []),
+    ]);
 
     const emailColor = (email: star.Email): string => {
         if (!email.verified) return "var(--color-warning)";
@@ -237,16 +253,7 @@
             </h2>
         </div>
 
-        <div class="flex items-center gap-2 flex-row">
-            {#if canViewAdmin && !canExport}
-                <Button href={adminPage} variant="ghost">
-                    View Admin Page
-                    <Icon icon="external-link" />
-                </Button>
-            {/if}
-
-            <Menu items={menuItems} label="Account actions" />
-        </div>
+        <Menu items={menuItems} label="Account actions" />
     </div>
 
     <Card class="min-w-1/3 w-full md:w-auto">

@@ -276,6 +276,10 @@ func registerUser(ctx fiber.Ctx) error {
 		return fiber.NewError(400, "username or email already taken")
 	}
 
+	if len(star.Database.GetUsersByEmail(ctx, request.Email, false)) > 0 {
+		return fiber.NewError(400, "This email is already in use")
+	}
+
 	created := time.Now()
 	user := &database.User{
 		ID:        database.CreateID(database.UserKey),

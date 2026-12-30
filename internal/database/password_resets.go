@@ -7,6 +7,7 @@ import (
 	"github.com/tubblelive/star/internal/cryptography"
 	"github.com/tubblelive/star/internal/password"
 	"github.com/tubblelive/star/internal/tampering"
+	"github.com/vinovest/sqlx"
 )
 
 const PasswordResetKey = "pwr"
@@ -15,6 +16,7 @@ type PasswordReset struct {
 	tampering.Seal
 	ID        string    `json:"id"`
 	UserID    string    `json:"user_id" db:"user_id"`
+	EmailID   *string   `json:"email_id" db:"email_id"`
 	Token     string    `json:"-"`
 	ExpiresAt time.Time `json:"expires_at" db:"expires_at"`
 	CreatedAt time.Time `json:"created_at" db:"created_at"`
@@ -39,7 +41,29 @@ func (db *Database) GetPasswordResetByToken(ctx context.Context, token string) *
 }
 
 func (db *Database) IssuePasswordReset(ctx context.Context, reset *PasswordReset) (bool, error) {
-	return issueUserToken[PasswordReset](ctx, db, reset.ID, reset.UserID, reset.Token, reset.ExpiresAt, reset.CreatedAt)
+	var issued bool
+
+	err := db.transaction(ctx, db.DB(), func(tx sqlx.ExtContext) error {
+		var err error
+		issued, err = issueUserToken[PasswordReset](ctx, db, tx, reset.ID, reset.UserID, reset.Token, reset.ExpiresAt, reset.CreatedAt)
+
+		if err != nil || !issued {
+			return err
+		}
+
+		_, err = sealedUpdate[PasswordReset](
+			ctx,
+			db,
+			tx,
+			[]string{reset.ID},
+			`UPDATE password_resets SET email_id = $1 WHERE id = ANY($2)`,
+			reset.EmailID,
+		)
+
+		return err
+	})
+
+	return issued, err
 }
 
 func (db *Database) CompletePasswordReset(ctx context.Context, reset *PasswordReset, hashed string, alg password.Algorithm) (bool, error) {
@@ -78,6 +102,12 @@ func (db *Database) CompletePasswordReset(ctx context.Context, reset *PasswordRe
 
 	if err != nil || updated == 0 {
 		return false, err
+	}
+
+	if reset.EmailID != nil {
+		if err := db.verifyResetEmail(ctx, tx, reset.UserID, *reset.EmailID); err != nil {
+			return false, err
+		}
 	}
 
 	if _, err := tx.ExecContext(ctx, `DELETE FROM login_attempts WHERE user_id = $1`, reset.UserID); err != nil {

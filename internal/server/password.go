@@ -35,38 +35,44 @@ func requestPasswordReset(ctx fiber.Ctx) error {
 		return err
 	}
 
-	success := fiber.Map{
+	for _, userEmail := range star.Database.GetPasswordResetEmails(ctx, data.Email) {
+		if err := requestPasswordResetFor(ctx, star, &userEmail); err != nil {
+			return err
+		}
+	}
+
+	return ctx.JSON(fiber.Map{
 		"success": true,
-	}
+	})
+}
 
-	userEmail := star.Database.GetEmailByName(ctx, data.Email)
-	if userEmail == nil || !userEmail.Verified {
-		return ctx.JSON(success)
-	}
-
+func requestPasswordResetFor(ctx fiber.Ctx, star *state.StarServer, userEmail *database.UserEmail) error {
 	if !star.Database.UserHasPermission(ctx, userEmail.UserID, permission.PermissionResetPassword.Name) {
 		slog.Info("password reset denied", "reason", "missing permission", "user", userEmail.UserID)
-		return ctx.JSON(success)
+		return nil
 	}
 
 	account := star.Database.GetInternalAccountByUserID(ctx, userEmail.UserID)
 	if account == nil || account.Password == nil {
-		return ctx.JSON(success)
+		return nil
 	}
 
 	user := star.Database.GetUserByID(ctx, userEmail.UserID)
 	if user == nil {
-		return ctx.JSON(success)
+		return nil
 	}
 
-	reset, issued, err := issuePasswordReset(ctx, star, user.ID)
-	if err != nil {
+	var emailID *string
+	if !userEmail.Verified {
+		emailID = &userEmail.ID
+	}
+
+	reset, issued, err := issuePasswordReset(ctx, star, user.ID, emailID)
+	if err != nil || !issued {
 		return err
-	} else if !issued {
-		return ctx.JSON(success)
 	}
 
-	slog.Info("password reset requested", "user", user.ID)
+	slog.Info("password reset requested", "user", user.ID, "email_verified", userEmail.Verified)
 	audit.Log(ctx, audit.PasswordResetRequest, audit.By(user))
 
 	message := emails.PasswordResetData{
@@ -80,7 +86,7 @@ func requestPasswordReset(ctx fiber.Ctx) error {
 		}
 	}()
 
-	return ctx.JSON(success)
+	return nil
 }
 
 func adminSendPasswordReset(ctx fiber.Ctx) error {
@@ -122,7 +128,7 @@ func adminSendPasswordReset(ctx fiber.Ctx) error {
 		return fiber.NewError(400, "This user has no verified primary email to send the reset to")
 	}
 
-	reset, issued, err := issuePasswordReset(ctx, star, user.ID)
+	reset, issued, err := issuePasswordReset(ctx, star, user.ID, nil)
 	if err != nil {
 		return err
 	} else if !issued {
@@ -147,11 +153,12 @@ func adminSendPasswordReset(ctx fiber.Ctx) error {
 	})
 }
 
-func issuePasswordReset(ctx fiber.Ctx, star *state.StarServer, userID string) (*database.PasswordReset, bool, error) {
+func issuePasswordReset(ctx fiber.Ctx, star *state.StarServer, userID string, emailID *string) (*database.PasswordReset, bool, error) {
 	created := time.Now()
 	reset := &database.PasswordReset{
 		ID:        database.CreateID(database.PasswordResetKey),
 		UserID:    userID,
+		EmailID:   emailID,
 		Token:     database.CreatePasswordResetToken(),
 		ExpiresAt: created.Add(time.Minute * 30),
 		CreatedAt: created,

@@ -187,7 +187,7 @@ func (db *Database) GetUsersByEmail(ctx context.Context, email string, verified 
 		ctx,
 		db,
 		db.DB(),
-		`SELECT * FROM users WHERE id = ANY($1)`,
+		`SELECT * FROM users WHERE id = ANY($1) ORDER BY created_at, id`,
 		pq.StringArray(userIDs),
 	)
 

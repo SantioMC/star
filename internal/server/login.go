@@ -43,28 +43,25 @@ func loginRouter(router fiber.Router) {
 	router.Post("/provider/:provider/callback", providerLoginCallback)
 }
 
-func findUserByIdentifier(ctx fiber.Ctx, identifier string) (*database.User, bool) {
+func findUsersByIdentifier(ctx fiber.Ctx, identifier string) ([]database.User, bool) {
 	star := common.GetState(ctx)
 
 	if !strings.Contains(identifier, "@") {
-		return star.Database.GetUserByName(ctx, identifier), false
+		user := star.Database.GetUserByName(ctx, identifier)
+		if user == nil {
+			return nil, false
+		}
+
+		return []database.User{*user}, false
 	}
 
 	verified := star.Database.GetUsersByEmail(ctx, identifier, true)
 	if len(verified) > 0 {
-		return soleUser(verified), false
+		return verified, false
 	}
 
 	unverified := star.Database.GetUsersByEmail(ctx, identifier, false)
-	return soleUser(unverified), true
-}
-
-func soleUser(users []database.User) *database.User {
-	if len(users) != 1 {
-		return nil
-	}
-
-	return &users[0]
+	return unverified[:min(len(unverified), 10)], true
 }
 
 func loginUser(ctx fiber.Ctx) error {
@@ -75,11 +72,9 @@ func loginUser(ctx fiber.Ctx) error {
 		return err
 	}
 
-	hasher := star.PasswordHasher()
-	user, unverified := findUserByIdentifier(ctx, request.Username)
-
-	if user == nil {
-		if err := hasher.SimulateVerify(ctx, request.Password); err != nil {
+	users, unverified := findUsersByIdentifier(ctx, request.Username)
+	if len(users) == 0 {
+		if err := star.PasswordHasher().SimulateVerify(ctx, request.Password); err != nil {
 			return err
 		}
 
@@ -88,41 +83,33 @@ func loginUser(ctx fiber.Ctx) error {
 		return fiber.NewError(401, "Invalid username or password")
 	}
 
-	account := star.Database.GetInternalAccountByUserID(ctx, user.ID)
-	if account == nil || account.Password == nil {
-		if err := hasher.SimulateVerify(ctx, request.Password); err != nil {
-			return err
-		}
-
-		slog.Warn("login attempt failed", "reason", "no internal account")
-		audit.Log(ctx, audit.LoginFailed, audit.By(user), audit.With("reason", "no_password"))
-		return fiber.NewError(401, "Invalid username or password")
-	}
-
-	attempt, err := login.ReserveAttempt(ctx, star, user.ID)
+	check, err := login.CheckPassword(ctx, star, users, request.Password)
 	if err != nil {
 		return err
 	}
 
-	success, err := hasher.Verify(ctx, request.Password, *account.Password)
-	if err != nil {
-		if releaseErr := star.Database.ReleaseLoginAttempt(ctx, user.ID); releaseErr != nil {
-			slog.Error("failed to release login attempt", "user", user.ID, "err", releaseErr)
+	if len(check.Matched) == 0 {
+		check.ReportFailures(ctx, star)
+
+		if check.Locked {
+			return login.ErrLoginLocked
 		}
 
-		return err
-	}
-
-	if !success {
-		slog.Warn("login attempt failed", "reason", "invalid password")
-		audit.Log(ctx, audit.LoginFailed, audit.By(user), audit.With("reason", "invalid_password"))
-		login.ReportFailure(ctx, star, attempt, database.SecurityAlertPasswordBruteForce)
 		return fiber.NewError(401, "Invalid username or password")
 	}
 
-	if err := star.Database.ReleaseLoginAttempt(ctx, user.ID); err != nil {
+	if err := check.Release(ctx, star); err != nil {
 		return err
 	}
+
+	if len(check.Matched) > 1 {
+		slog.Warn("login attempt failed", "reason", "password matches multiple accounts", "matches", len(check.Matched))
+		audit.Log(ctx, audit.LoginFailed, audit.With("reason", "ambiguous_identifier"))
+		return fiber.NewError(409, "please sign in with your username instead")
+	}
+
+	user := &check.Matched[0].User
+	account := check.Matched[0].Account
 
 	rehashPassword(ctx, star, account, request.Password)
 

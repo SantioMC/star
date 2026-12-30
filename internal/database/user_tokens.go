@@ -14,6 +14,7 @@ import (
 func issueUserToken[E any, T sealable[E]](
 	ctx context.Context,
 	db *Database,
+	q sqlx.ExtContext,
 	id string,
 	userID string,
 	token string,
@@ -23,7 +24,7 @@ func issueUserToken[E any, T sealable[E]](
 	table := T(new(E)).SealTable()
 	var issued int64
 
-	err := db.transaction(ctx, db.DB(), func(tx sqlx.ExtContext) error {
+	err := db.transaction(ctx, q, func(tx sqlx.ExtContext) error {
 		result, err := tx.ExecContext(
 			ctx,
 			`
