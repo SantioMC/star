@@ -467,7 +467,7 @@ func loginFlowResendVerification(ctx fiber.Ctx) error {
 func pendingFlow(ctx fiber.Ctx, star *state.StarServer, token string, stage database.LoginFlowStage) (*database.LoginFlow, error) {
 	loginFlow := star.Database.GetLoginStageByToken(ctx, token)
 	if loginFlow == nil || loginFlow.Stage == database.StageCompleted {
-		return nil, fiber.NewError(400, "invalid login flow identifier provided")
+		return nil, login.ErrLoginFlowInvalid
 	}
 
 	if loginFlow.Stage != stage {

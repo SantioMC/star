@@ -29,7 +29,9 @@
         loading = false;
 
         if ("error" in response) {
-            if (response.status === 403) return onrejected(response.message);
+            if (response.status === 403 || response.status === 410) {
+                return onrejected(response.message);
+            }
 
             error = response.message;
             return;

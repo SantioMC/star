@@ -12,12 +12,14 @@
         factors,
         method = $bindable("totp"),
         onstage,
+        onrejected,
         oncancel,
     }: {
         flow: string;
         factors: star.MFAMethod[];
         method?: star.MFAMethod;
         onstage: (response: star.LoginResponse) => void;
+        onrejected: (message: string) => void;
         oncancel: () => void;
     } = $props();
 
@@ -55,6 +57,8 @@
 
         if (response === null) return;
         if ("error" in response) {
+            if (response.status === 410) return onrejected(response.message);
+
             error = response.message;
             return;
         }
@@ -73,6 +77,8 @@
         loading = false;
 
         if ("error" in response) {
+            if (response.status === 410) return onrejected(response.message);
+
             error = response.message;
             attempt++;
             return;

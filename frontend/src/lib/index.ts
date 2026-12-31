@@ -59,7 +59,11 @@ export const getLoginIntent = (): LoginIntent | null => {
 };
 
 export const requestLogin = (intent: LoginIntent) => {
-  localStorage.setItem("star-auth-redirect", JSON.stringify(intent));
+  const onLoginPage = location.pathname === "/login";
+  if (!onLoginPage || !getLoginIntent()) {
+    localStorage.setItem("star-auth-redirect", JSON.stringify(intent));
+  }
+
   return goto("/login");
 };
 
@@ -164,7 +168,7 @@ const requestAccessToken = async (): Promise<string | null> => {
           "star-login-note",
           "Your browser could not be identified, please sign in again",
         );
-        requestLogin({ returnTo: currentPath() });
+        await requestLogin({ returnTo: currentPath() });
       }
 
       return null;
@@ -173,7 +177,7 @@ const requestAccessToken = async (): Promise<string | null> => {
     if ("flow" in result) {
       clearSession();
       sessionStorage.setItem("star-verification", JSON.stringify(result));
-      requestLogin({ returnTo: currentPath(), reason: "verify" });
+      await requestLogin({ returnTo: currentPath(), reason: "verify" });
 
       return null;
     }

@@ -7,7 +7,8 @@ import (
 	"github.com/tubblelive/star/internal/state"
 )
 
-var ErrLoginFlowExpired = fiber.NewError(400, "Your sign in attempt expired, please sign in again")
+var ErrLoginFlowExpired = fiber.NewError(410, "Your sign in attempt expired, please sign in again")
+var ErrLoginFlowInvalid = fiber.NewError(410, "Your sign in attempt is no longer valid, please sign in again")
 
 type RequireMFAStage struct {
 	Next    string          `json:"next"`

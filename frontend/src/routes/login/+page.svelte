@@ -344,6 +344,7 @@
             flow={step.flow}
             factors={step.factors}
             onstage={handleStage}
+            onrejected={restart}
             oncancel={() => restart()}
         />
     {:else if step.kind === "password-change"}
