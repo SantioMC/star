@@ -10,6 +10,7 @@ func oauthRouter(router fiber.Router) {
 	tokenLimiter := middleware.RateLimit(60)
 
 	router.Get("/authorize", authorizeHandler)
+	router.Get("/logout", middleware.RateLimit(30), endSessionHandler)
 	router.Get("/application/:client_id", tokenLimiter, applicationHandler)
 	router.Post(
 		"/token",
@@ -25,6 +26,10 @@ func oauthRouter(router fiber.Router) {
 
 func authorizeHandler(ctx fiber.Ctx) error {
 	return oauth.Authorize(ctx)
+}
+
+func endSessionHandler(ctx fiber.Ctx) error {
+	return oauth.EndSession(ctx)
 }
 
 func applicationHandler(ctx fiber.Ctx) error {

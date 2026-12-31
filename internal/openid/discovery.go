@@ -6,6 +6,7 @@ type DiscoveryDocument struct {
 	TokenEndpoint                              string   `json:"token_endpoint"`
 	DeviceAuthorizationEndpoint                string   `json:"device_authorization_endpoint,omitempty"`
 	UserinfoEndpoint                           string   `json:"userinfo_endpoint"`
+	EndSessionEndpoint                         string   `json:"end_session_endpoint,omitempty"`
 	MfaChallengeEndpoint                       string   `json:"mfa_challenge_endpoint,omitempty"`
 	JwksURI                                    string   `json:"jwks_uri"`
 	RegistrationEndpoint                       string   `json:"registration_endpoint,omitempty"`

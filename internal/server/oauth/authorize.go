@@ -27,15 +27,15 @@ var SupportedGrantTypes = []string{
 	DeviceCodeGrantType,
 }
 
-func authorizationError(ctx fiber.Ctx, err string) error {
-	return ctx.Redirect().To("/oauth/authorize?error=" + url.QueryEscape(err))
+func errorPage(ctx fiber.Ctx, page string, err string) error {
+	return ctx.Redirect().To(page + "?error=" + url.QueryEscape(err))
 }
 
 func redirectError(ctx fiber.Ctx, redirectURI string, kind Oauth2Error, description string, state string) error {
 	target, err := url.Parse(redirectURI)
 	if err != nil {
 		slog.Warn("invalid redirect_uri specified for app uri", "uri", redirectURI)
-		return authorizationError(ctx, "The redirect_uri specified is not a valid URI")
+		return errorPage(ctx, "/oauth/authorize", "The redirect_uri specified is not a valid URI")
 	}
 
 	query := target.Query()
@@ -50,6 +50,21 @@ func redirectError(ctx fiber.Ctx, redirectURI string, kind Oauth2Error, descript
 	return ctx.Redirect().To(target.String())
 }
 
+func singleValuedQuery(ctx fiber.Ctx) string {
+	query, err := url.ParseQuery(string(ctx.Request().URI().QueryString()))
+	if err != nil {
+		return "Malformed query parameters"
+	}
+
+	for key, values := range query {
+		if len(values) > 1 {
+			return "Request parameters must not be included more than once: " + key
+		}
+	}
+
+	return ""
+}
+
 func Authorize(ctx fiber.Ctx) error {
 	star := common.GetState(ctx)
 
@@ -57,35 +72,28 @@ func Authorize(ctx fiber.Ctx) error {
 		return request.ShowFrontend(ctx)
 	}
 
-	query, err := url.ParseQuery(string(ctx.Request().URI().QueryString()))
-	if err != nil {
-		return authorizationError(ctx, "Malformed query parameters")
-	}
-
-	for key, values := range query {
-		if len(values) > 1 {
-			return authorizationError(ctx, "Request parameters must not be included more than once: "+key)
-		}
+	if problem := singleValuedQuery(ctx); problem != "" {
+		return errorPage(ctx, "/oauth/authorize", problem)
 	}
 
 	clientID := ctx.Query("client_id")
 	if clientID == "" {
-		return authorizationError(ctx, "Missing client_id")
+		return errorPage(ctx, "/oauth/authorize", "Missing client_id")
 	}
 
 	application := star.Database.GetApplicationByClientID(ctx, clientID)
 	if application == nil {
-		return authorizationError(ctx, "Invalid or unknown application, a client_id was specified but no matching application was found")
+		return errorPage(ctx, "/oauth/authorize", "Invalid or unknown application, a client_id was specified but no matching application was found")
 	}
 
 	redirectURI := ctx.Query("redirect_uri")
 	if redirectURI == "" {
-		return authorizationError(ctx, "Missing redirect_uri, the authorization server requires one")
+		return errorPage(ctx, "/oauth/authorize", "Missing redirect_uri, the authorization server requires one")
 	}
 
 	if !AllowedRedirectURI(application, redirectURI) {
 		slog.Warn("invalid redirect_uri specified for app uri", "uri", redirectURI)
-		return authorizationError(ctx, fmt.Sprintf("The redirect_uri specified is not allowed for this application: %s", redirectURI))
+		return errorPage(ctx, "/oauth/authorize", fmt.Sprintf("The redirect_uri specified is not allowed for this application: %s", redirectURI))
 	}
 
 	state := ctx.Query("state")

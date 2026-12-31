@@ -92,6 +92,38 @@ func AllowedRedirectURI(application *database.Application, value string) bool {
 	return application.DevelopmentMode && loopbackRedirectURI(value)
 }
 
+func AllowedPostLogoutRedirectURI(application *database.Application, value string) bool {
+	if ValidateRedirectURI(value) != nil {
+		return false
+	}
+
+	if AllowedRedirectURI(application, value) {
+		return true
+	}
+
+	origin := webOrigin(value)
+	if origin == "" {
+		return false
+	}
+
+	return slices.ContainsFunc(application.RedirectURIs, func(registered string) bool {
+		return webOrigin(registered) == origin
+	})
+}
+
+func webOrigin(value string) string {
+	parsed, err := url.Parse(value)
+	if err != nil || parsed.User != nil || parsed.Host == "" {
+		return ""
+	}
+
+	if parsed.Scheme != "https" && parsed.Scheme != "http" {
+		return ""
+	}
+
+	return parsed.Scheme + "://" + strings.ToLower(parsed.Host)
+}
+
 func loopbackRedirectURI(value string) bool {
 	parsed, err := url.Parse(value)
 	if err != nil {

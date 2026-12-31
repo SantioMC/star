@@ -52,6 +52,7 @@ func getOpenIDConfiguration(ctx fiber.Ctx) error {
 		IntrospectionEndpoint: fmt.Sprintf("%s/oauth/introspect", star.Config.ServerURL),
 		IntrospectionEndpointAuthMethodsSupported: []string{"client_secret_basic", "client_secret_post"},
 		UserinfoEndpoint:                  fmt.Sprintf("%s/oidc/userinfo", star.Config.ServerURL),
+		EndSessionEndpoint:                fmt.Sprintf("%s/oauth/logout", star.Config.ServerURL),
 		DeviceAuthorizationEndpoint:       fmt.Sprintf("%s/oauth/device_authorization", star.Config.ServerURL),
 		RegistrationEndpoint:              "",
 		ScopesSupported:                   openid.SupportedScopes(),

@@ -121,19 +121,28 @@ var ErrMissingKeyID = errors.New("the access token is missing a key id")
 var ErrUnknownKey = errors.New("the access token was signed by an unknown key")
 
 func Verify(state *state.StarServer, jwt string) (*AccessTokenJWT, error) {
+	signature, publicKey, err := parseSigned(state, jwt)
+	if err != nil {
+		return nil, err
+	}
+
+	return verifyJWT(state, signature, publicKey)
+}
+
+func parseSigned(state *state.StarServer, jwt string) (*jose.JSONWebSignature, crypto.PublicKey, error) {
 	signature, err := jose.ParseSigned(jwt, database.SignatureAlgorithms())
 	if err != nil || len(signature.Signatures) != 1 {
-		return nil, ErrMalformedToken
+		return nil, nil, ErrMalformedToken
 	}
 
 	header := signature.Signatures[0].Protected
 	if header.KeyID == "" {
-		return nil, ErrMissingKeyID
+		return nil, nil, ErrMissingKeyID
 	}
 
 	keys := state.SigningKeys.Load()
 	if keys == nil {
-		return nil, ErrUnknownKey
+		return nil, nil, ErrUnknownKey
 	}
 
 	index := slices.IndexFunc(*keys, func(key database.SigningKey) bool {
@@ -141,20 +150,20 @@ func Verify(state *state.StarServer, jwt string) (*AccessTokenJWT, error) {
 	})
 
 	if index == -1 {
-		return nil, ErrUnknownKey
+		return nil, nil, ErrUnknownKey
 	}
 
 	signingKey := (*keys)[index]
 	if header.Algorithm != string(signingKey.Algorithm) {
-		return nil, ErrMalformedToken
+		return nil, nil, ErrMalformedToken
 	}
 
 	publicKey, err := signingKey.GetPublicKey()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
-	return verifyJWT(state, signature, publicKey)
+	return signature, publicKey, nil
 }
 
 func verifyJWT(state *state.StarServer, signature *jose.JSONWebSignature, publicKey crypto.PublicKey) (*AccessTokenJWT, error) {
