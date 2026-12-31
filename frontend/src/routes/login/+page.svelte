@@ -165,11 +165,25 @@
         if (page.url.search) replaceState("/login", {});
     });
 
+    let autofill: AbortController | null = null;
+
+    const startAutofill = () => {
+        autofill?.abort();
+        autofill = new AbortController();
+        passkeyLogin(autofill.signal);
+    };
+
+    const stopAutofill = () => {
+        autofill?.abort();
+        autofill = null;
+        WebAuthnAbortService.cancelCeremony();
+    };
+
     $effect(() => {
         if (step.kind !== "credentials" || !passkeysEnabled) return;
 
-        untrack(() => passkeyLogin(true));
-        return () => WebAuthnAbortService.cancelCeremony();
+        untrack(startAutofill);
+        return stopAutofill;
     });
 
     const restart = (message: string = "") => {
@@ -265,20 +279,29 @@
         handleStage(response);
     };
 
-    const passkeyLogin = async (autofill: boolean = false) => {
-        if (autofill && !(await browserSupportsWebAuthnAutofill())) return;
-        if (!autofill) {
+    const passkeyLogin = async (signal?: AbortSignal) => {
+        const background = signal !== undefined;
+
+        if (background && !(await browserSupportsWebAuthnAutofill())) return;
+        if (!background) {
             if (loading) return;
 
+            stopAutofill();
             error = "";
             loading = true;
         }
 
-        const response = await authenticateWithPasskey(undefined, autofill);
-        if (!autofill) loading = false;
+        const response = await authenticateWithPasskey(
+            undefined,
+            background,
+            signal,
+        );
+
+        if (!background) loading = false;
+        if (signal?.aborted) return;
 
         if (response === null) {
-            if (!autofill) passkeyLogin(true);
+            if (!background) startAutofill();
             return;
         }
 

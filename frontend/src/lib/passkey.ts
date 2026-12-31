@@ -25,9 +25,11 @@ const ceremony = async <T>(
 export const authenticateWithPasskey = async (
   flow?: string,
   useBrowserAutofill: boolean = false,
+  signal?: AbortSignal,
 ) => {
   const options = await star.getPasskeyLoginOptions(flow);
   if ("error" in options) return options;
+  if (signal?.aborted) return null;
 
   const credential = await ceremony(() =>
     startAuthentication({ optionsJSON: options.options, useBrowserAutofill }),
