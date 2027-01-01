@@ -2585,6 +2585,7 @@ export interface DiscoveryDocument {
   userinfo_endpoint: string;
   revocation_endpoint: string;
   introspection_endpoint: string;
+  end_session_endpoint: string;
 }
 
 export type AuditSeverity = "info" | "notice" | "critical";

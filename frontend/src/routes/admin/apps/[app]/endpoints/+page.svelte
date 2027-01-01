@@ -39,6 +39,10 @@
                       label: "Introspection URL",
                       value: discovery.introspection_endpoint,
                   },
+                  {
+                      label: "End Session URL",
+                      value: discovery.end_session_endpoint,
+                  },
               ]
             : [],
     );
