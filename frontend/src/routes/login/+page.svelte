@@ -48,6 +48,7 @@
     let loading = $state(false);
     let mfaMethod = $state<star.MFAMethod>("totp");
     let providers = $state<star.LoginProvider[]>([]);
+    let resuming = $state(page.url.searchParams.has("flow"));
 
     let username = $state(reauthenticating ? knownUsername! : "");
     let password = $state("");
@@ -153,6 +154,7 @@
         loading = true;
         const response = await star.completeProviderLogin(flow);
         loading = false;
+        resuming = false;
 
         if ("error" in response) {
             return restart(response.message);
@@ -180,7 +182,7 @@
     };
 
     $effect(() => {
-        if (step.kind !== "credentials" || !passkeysEnabled) return;
+        if (step.kind !== "credentials" || !passkeysEnabled || resuming) return;
 
         untrack(startAutofill);
         return stopAutofill;
@@ -298,7 +300,6 @@
         );
 
         if (!background) loading = false;
-        if (signal?.aborted) return;
 
         if (response === null) {
             if (!background) startAutofill();
@@ -306,7 +307,7 @@
         }
 
         if ("error" in response) {
-            error = response.message;
+            if (!signal?.aborted) error = response.message;
             return;
         }
 
